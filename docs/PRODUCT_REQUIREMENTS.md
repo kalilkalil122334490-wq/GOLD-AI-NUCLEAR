@@ -50,3 +50,22 @@ A gold-specific, evidence-driven XAUUSD market intelligence app for Android, des
 
 ## Current implementation status
 The repository currently contains an initial deterministic Python indicator/signal core and unit tests. Live MT5 streaming, Android chart, push notifications, news integration, smart drawing and production-grade signal validation remain planned, not yet implemented.
+
+## 8. Indicator and market-structure library
+The indicator catalog is modular and must expose values, parameters, timeframe, calculation timestamp and data-quality status. Indicator groups planned for the full product:
+
+- Trend: SMA, EMA, WMA, HMA, MACD, ADX/DMI, Ichimoku, Parabolic SAR, Supertrend and moving-average ribbons.
+- Momentum: RSI, Stochastic, Stochastic RSI, CCI, Williams %R, ROC and Momentum.
+- Volatility: ATR, Bollinger Bands, Keltner Channels, Donchian Channels and historical/realized volatility.
+- Volume/flow: tick-volume analysis, VWAP, OBV, MFI, Chaikin Money Flow and volume-profile levels where the feed supports the required data.
+- Levels/structure: classic and Fibonacci pivots, Fibonacci retracements/extensions, confirmed swing structure, equal highs/lows, support/resistance and market sessions.
+- Price action: candle formations and multi-candle patterns, with explicit confirmation rules and no look-ahead/repainting.
+
+Implementation policy:
+- An indicator is not considered implemented merely because it appears in the UI. It needs a tested calculation, parameter documentation, warm-up requirements and edge-case tests.
+- Tick volume from MT5 must be labeled tick volume; do not misrepresent it as centralized exchange volume.
+- Avoid stacking highly correlated indicators as if they were independent evidence.
+- Signals require multi-timeframe context, spread/news/risk filters and out-of-sample validation. Indicator confluence alone is not proof of edge.
+
+## 9. Development status update
+The first indicator module currently implements SMA, Bollinger Bands, MACD, Stochastic, Williams %R, CCI, OBV, VWAP, Donchian Channels, ADX/DMI and classic pivots. Other listed indicators remain planned. A separate automated test file covers the implemented functions. The initial engine still has no verified live feed, production signal calibration, Android chart or push-notification delivery.
