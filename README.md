@@ -14,6 +14,7 @@ GOLD AI NUCLEAR is being developed as a gold-specific research and decision-supp
 - Evidence-scored BUY / SELL / WAIT decisions with entry, invalidation, stop and targets.
 - Conservative signal gate: conflicting, stale or incomplete evidence must produce WAIT, not a forced trade.
 - Risk controls, trade journal and Android push notifications.
+- Persistent SQLite trade-outcome memory for local app storage; the Python storage adapter is implemented and tested, but is not yet wired into Android.
 - Automated tests and walk-forward evaluation before any strategy is considered production-ready.
 
 ## Repository layout
@@ -40,7 +41,8 @@ python -m unittest discover -s tests -v
 - Every market-data record must carry its source and timestamp.
 - No signal is guaranteed. The engine may return WAIT whenever evidence is insufficient or contradictory.
 - Broker execution is out of scope until data quality, risk controls and paper-trading tests pass.
+- Store SQLite trade journals in private application storage, never in the Git repository.
 
 ## Current status
 
-Initial Python analysis core and tests are under development. MT5 connectivity, Android UI, live chart streaming, news integration and push notifications are not yet implemented or verified.
+The Python analysis core, executable quote validation, and persistent SQLite trade-memory adapter are under development and covered by CI tests. MT5 connectivity, Android UI, live chart streaming, news integration and push notifications are not yet implemented or verified.
