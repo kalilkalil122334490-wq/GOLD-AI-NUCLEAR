@@ -45,6 +45,10 @@ class SQLiteTradeMemoryTests(unittest.TestCase):
                 store.add(Outcome({"rsi": 2.0}, -1.0, "invalid"))
             self.assertEqual(store.outcomes, ())
 
+    def test_in_memory_database_is_rejected_explicitly(self):
+        with self.assertRaises(ValueError):
+            SQLiteTradeMemory(":memory:")
+
 
 if __name__ == "__main__":
     unittest.main()
