@@ -2,9 +2,9 @@ import unittest
 
 from engine.analysis import Candle
 from engine.advanced_indicators import (
-    aroon, chaikin_money_flow, choppiness, dema, fisher_transform,
+    aroon, chaikin_money_flow, choppiness, dema, elder_ray, fisher_transform,
     heikin_ashi, hma, ichimoku, keltner, mfi, momentum, rate_of_change,
-    tema, wma,
+    tema, ultimate_oscillator, vortex, vwma, wma, supertrend, parabolic_sar,
 )
 
 
@@ -64,6 +64,24 @@ class AdvancedIndicatorTests(unittest.TestCase):
         self.assertIsNone(ichimoku(data))
         self.assertIsNone(keltner(data, 20, 10))
         self.assertIsNone(mfi(data, 14))
+
+
+    def test_trend_following_indicators(self):
+        data = sample()
+        self.assertIsNotNone(parabolic_sar(data))
+        st = supertrend(data)
+        self.assertIn(st[1], ("UP", "DOWN"))
+        vi = vortex(data)
+        self.assertGreaterEqual(vi[0], 0)
+        self.assertGreaterEqual(vi[1], 0)
+
+    def test_volume_weighted_and_composite_oscillators(self):
+        data = sample()
+        self.assertGreater(vwma(data), 0)
+        self.assertTrue(0 <= ultimate_oscillator(data) <= 100)
+        bull, bear = elder_ray(data)
+        self.assertTrue(isinstance(bull, float))
+        self.assertTrue(isinstance(bear, float))
 
 
 if __name__ == "__main__":
