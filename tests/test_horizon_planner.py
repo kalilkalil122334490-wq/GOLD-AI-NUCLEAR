@@ -18,7 +18,7 @@ def rising_candles(count=100, start=1_800_000_000):
 
 
 def valid_quote(timestamp):
-    return MarketQuote("XAUUSD", 2307.8, 2307.9, timestamp, "XM MT5 test fixture")
+    return MarketQuote("XAUUSD", 2307.80, 2307.82, timestamp, "XM MT5 test fixture")
 
 
 class HorizonPlannerTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class HorizonPlannerTests(unittest.TestCase):
         plan = build_horizon_plan(primary, horizon_hours=2, now_timestamp=now,
                                   quote=valid_quote(now), confirmation_candles=confirmation)
         self.assertEqual(plan.direction, "BUY")
-        self.assertAlmostEqual(plan.entry, 2307.9, places=5)
+        self.assertAlmostEqual(plan.entry, 2307.82, places=5)
         self.assertLess(plan.stop_loss, plan.entry)
         self.assertLess(plan.entry, plan.take_profit_1)
         self.assertLess(plan.take_profit_1, plan.take_profit_2)
