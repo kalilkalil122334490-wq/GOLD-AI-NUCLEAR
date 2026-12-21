@@ -231,3 +231,133 @@ def heikin_ashi(candles: Sequence[Candle]) -> list[dict[str, float]]:
                        "low": min(c.low, ha_open, ha_close), "close": ha_close})
         previous_open, previous_close = ha_open, ha_close
     return result
+
+
+def parabolic_sar(candles: Sequence[Candle], step: float = 0.02,
+                  maximum: float = 0.20) -> float | None:
+    """Return latest Wilder-style Parabolic SAR point."""
+    if len(candles) < 2:
+        return None
+    if step <= 0 or maximum < step:
+        raise ValueError("require 0 < step <= maximum")
+    is_up = candles[1].close >= candles[0].close
+    sar = min(candles[0].low, candles[1].low) if is_up else max(candles[0].high, candles[1].high)
+    extreme = max(c.high for c in candles[:2]) if is_up else min(c.low for c in candles[:2])
+    acceleration = step
+    for i in range(2, len(candles)):
+        current, previous = candles[i], candles[i - 1]
+        candidate = sar + acceleration * (extreme - sar)
+        if is_up:
+            candidate = min(candidate, previous.low, candles[i - 2].low)
+            if current.low < candidate:
+                is_up, sar, extreme, acceleration = False, extreme, current.low, step
+            else:
+                sar = candidate
+                if current.high > extreme:
+                    extreme, acceleration = current.high, min(maximum, acceleration + step)
+        else:
+            candidate = max(candidate, previous.high, candles[i - 2].high)
+            if current.high > candidate:
+                is_up, sar, extreme, acceleration = True, extreme, current.high, step
+            else:
+                sar = candidate
+                if current.low < extreme:
+                    extreme, acceleration = current.low, min(maximum, acceleration + step)
+    return sar
+
+
+def supertrend(candles: Sequence[Candle], period: int = 10,
+               multiplier: float = 3.0) -> tuple[float, str] | None:
+    """Return latest Supertrend line and trend direction (UP/DOWN)."""
+    _period(period)
+    if multiplier <= 0:
+        raise ValueError("multiplier must be positive")
+    if len(candles) < period + 1:
+        return None
+    trs = []
+    for prev, cur in zip(candles, candles[1:]):
+        trs.append(max(cur.high-cur.low, abs(cur.high-prev.close), abs(cur.low-prev.close)))
+    # Wilder ATR seeded with the first complete period.
+    current_atr = sum(trs[:period]) / period
+    atr_series = [None] * period + [current_atr]
+    for tr in trs[period:]:
+        current_atr = ((period - 1) * current_atr + tr) / period
+        atr_series.append(current_atr)
+    final_upper = final_lower = None
+    trend = "UP"
+    line = None
+    for i in range(period, len(candles)):
+        current = candles[i]
+        mid = (current.high + current.low) / 2
+        upper = mid + multiplier * atr_series[i]
+        lower = mid - multiplier * atr_series[i]
+        if final_upper is None:
+            final_upper, final_lower = upper, lower
+            trend = "UP" if current.close >= mid else "DOWN"
+        else:
+            prev_close = candles[i - 1].close
+            final_upper = upper if upper < final_upper or prev_close > final_upper else final_upper
+            final_lower = lower if lower > final_lower or prev_close < final_lower else final_lower
+            if trend == "DOWN" and current.close > final_upper:
+                trend = "UP"
+            elif trend == "UP" and current.close < final_lower:
+                trend = "DOWN"
+        line = final_lower if trend == "UP" else final_upper
+    return None if line is None else (line, trend)
+
+
+def vortex(candles: Sequence[Candle], period: int = 14) -> tuple[float, float] | None:
+    _period(period)
+    if len(candles) < period + 1:
+        return None
+    positive = negative = tr_sum = 0.0
+    for previous, current in zip(candles[-period-1:-1], candles[-period:]):
+        positive += abs(current.high - previous.low)
+        negative += abs(current.low - previous.high)
+        tr_sum += max(current.high-current.low, abs(current.high-previous.close),
+                      abs(current.low-previous.close))
+    if tr_sum <= 0:
+        return None
+    return positive / tr_sum, negative / tr_sum
+
+
+def vwma(candles: Sequence[Candle], period: int = 20) -> float | None:
+    _period(period)
+    if len(candles) < period:
+        return None
+    window = candles[-period:]
+    volume = sum(c.volume for c in window)
+    if volume <= 0:
+        return None
+    return sum(c.close * c.volume for c in window) / volume
+
+
+def ultimate_oscillator(candles: Sequence[Candle], short: int = 7,
+                        medium: int = 14, long: int = 28) -> float | None:
+    for p in (short, medium, long):
+        _period(p)
+    if not short < medium < long or len(candles) < long + 1:
+        return None
+    buying_pressure = []
+    true_range = []
+    for prev, cur in zip(candles, candles[1:]):
+        buying_pressure.append(cur.close - min(cur.low, prev.close))
+        true_range.append(max(cur.high, prev.close) - min(cur.low, prev.close))
+
+    def average_ratio(period: int) -> float:
+        bp = sum(buying_pressure[-period:])
+        tr = sum(true_range[-period:])
+        return 0.0 if tr <= 0 else bp / tr
+
+    return 100 * (4 * average_ratio(short) + 2 * average_ratio(medium)
+                  + average_ratio(long)) / 7
+
+
+def elder_ray(candles: Sequence[Candle], period: int = 13) -> tuple[float, float] | None:
+    _period(period)
+    if len(candles) < period:
+        return None
+    average = ema([c.close for c in candles], period)
+    if average is None:
+        return None
+    return candles[-1].high - average, candles[-1].low - average
