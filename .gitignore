@@ -1,3 +1,4 @@
+# Python (GitHub template)
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -221,3 +222,36 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Android / Gradle
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+.cxx/
+.externalNativeBuild/
+captures/
+.navigation/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+service-account*.json
+google-services.json
+
+# Test / tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
