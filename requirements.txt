@@ -1,0 +1,2 @@
+# Core engine currently uses only the Python standard library.
+# Add pinned runtime dependencies only when a feature requires them.
