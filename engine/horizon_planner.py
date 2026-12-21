@@ -1,16 +1,25 @@
-"""Time-bounded XAUUSD trade scenarios for 2h and 4h horizons.
+"""Time-bounded XAUUSD scenarios with explicit executable quote validation.
 
-This is a deterministic planning layer, not a price feed or a trained forecast.
-Callers must supply verified, chronological broker candles. Scores are evidence
-scores, not calibrated probabilities. A caller should suppress plans on stale
-or incomplete market data.
+This module does not fetch prices or execute trades. A directional plan is
+issued only when a fresh, valid bid/ask quote is supplied by the caller.
+Evidence scores are not calibrated probabilities.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Sequence
 
 from .analysis import Candle, atr, ema, rsi
+
+
+@dataclass(frozen=True)
+class MarketQuote:
+    symbol: str
+    bid: float
+    ask: float
+    timestamp: int
+    source: str
 
 
 @dataclass(frozen=True)
@@ -33,20 +42,29 @@ def build_horizon_plan(
     *,
     horizon_hours: int,
     now_timestamp: int,
+    quote: MarketQuote | None = None,
     confirmation_candles: Sequence[Candle] | None = None,
     max_data_age_seconds: int = 1800,
+    max_confirmation_age_seconds: int = 14_400,
+    max_quote_age_seconds: int = 15,
+    max_spread_atr_ratio: float = 0.15,
     min_evidence_score: float = 0.65,
 ) -> HorizonPlan:
-    """Build a 2h/4h scenario from supplied candles; WAIT when evidence is weak.
+    """Build a 2h/4h scenario; WAIT unless candles and executable quote are valid.
 
-    Primary candles should normally be M15 for execution timing. Optional
-    confirmation candles should be H1/H4 and must end no later than the
-    primary series. The expiry is a review deadline, not a promise to hold.
+    Primary candles should normally be M15; confirmation candles are typically
+    H1/H4. Timeframe identity must be guaranteed by the feed adapter/caller.
+    BUY entries use ask; SELL entries use bid. Broker-specific tick/lot rules
+    and slippage still belong in a separate risk adapter.
     """
     if horizon_hours not in (2, 4):
         raise ValueError("horizon_hours must be 2 or 4")
     if now_timestamp <= 0 or max_data_age_seconds <= 0:
         raise ValueError("timestamps and max_data_age_seconds must be positive")
+    if max_confirmation_age_seconds <= 0 or max_quote_age_seconds <= 0:
+        raise ValueError("quote and confirmation age limits must be positive")
+    if not 0 < max_spread_atr_ratio <= 1:
+        raise ValueError("max_spread_atr_ratio must be in (0, 1]")
     if not 0.5 <= min_evidence_score <= 1.0:
         raise ValueError("min_evidence_score must be between 0.5 and 1.0")
 
@@ -60,18 +78,54 @@ def build_horizon_plan(
     try:
         for candle in data:
             candle.validate()
-    except ValueError as exc:
+    except (ValueError, TypeError) as exc:
         return wait(f"Invalid candle data: {exc}")
     if any(b.timestamp <= a.timestamp for a, b in zip(data, data[1:])):
         return wait("Primary candles are not strictly chronological.")
     if data[-1].timestamp > now_timestamp or now_timestamp - data[-1].timestamp > max_data_age_seconds:
         return wait("Market data is stale or timestamped in the future.")
+    if quote is None:
+        return wait("A verified bid/ask quote is required; candle close is not an executable entry.")
+    if quote.symbol.strip().upper() not in ("XAUUSD", "GOLD"):
+        return wait("Quote symbol is not XAUUSD.")
+    if not quote.source.strip():
+        return wait("Quote source is missing.")
+    if not all(isfinite(v) for v in (quote.bid, quote.ask)):
+        return wait("Quote prices must be finite.")
+    if quote.bid <= 0 or quote.ask < quote.bid:
+        return wait("Bid/ask quote is invalid.")
+    if quote.timestamp <= 0 or quote.timestamp > now_timestamp or now_timestamp - quote.timestamp > max_quote_age_seconds:
+        return wait("Bid/ask quote is stale or timestamped in the future.")
 
     closes = [c.close for c in data]
     fast, slow = ema(closes, 20), ema(closes, 50)
     momentum, volatility = rsi(closes, 14), atr(data, 14)
     if fast is None or slow is None or momentum is None or volatility is None or volatility <= 0:
         return wait("Indicator warm-up is incomplete or volatility is zero.")
+    spread = quote.ask - quote.bid
+    if spread > volatility * max_spread_atr_ratio:
+        return wait("Spread is too wide relative to current ATR.")
+
+    if confirmation_candles is not None:
+        confirm = list(confirmation_candles)
+        if len(confirm) < 50:
+            return wait("Higher-timeframe confirmation needs at least 50 candles.")
+        try:
+            for candle in confirm:
+                candle.validate()
+        except (ValueError, TypeError) as exc:
+            return wait(f"Invalid confirmation data: {exc}")
+        if any(b.timestamp <= a.timestamp for a, b in zip(confirm, confirm[1:])):
+            return wait("Confirmation candles are not strictly chronological.")
+        if confirm[-1].timestamp > data[-1].timestamp:
+            return wait("Higher-timeframe confirmation is newer than primary data.")
+        if data[-1].timestamp - confirm[-1].timestamp > max_confirmation_age_seconds:
+            return wait("Higher-timeframe confirmation is stale.")
+        c_fast, c_slow = ema([c.close for c in confirm], 20), ema([c.close for c in confirm], 50)
+        if c_fast is None or c_slow is None:
+            return wait("Higher-timeframe indicator warm-up is incomplete.")
+    else:
+        c_fast = c_slow = None
 
     long_score = short_score = 0.0
     reasons: list[str] = []
@@ -94,23 +148,7 @@ def build_horizon_plan(
         short_score += 0.20
         reasons.append("RSI momentum supports sellers")
 
-    if confirmation_candles is not None:
-        confirm = list(confirmation_candles)
-        if len(confirm) < 50:
-            return wait("Higher-timeframe confirmation needs at least 50 candles.")
-        try:
-            for candle in confirm:
-                candle.validate()
-        except ValueError as exc:
-            return wait(f"Invalid confirmation data: {exc}")
-        if any(b.timestamp <= a.timestamp for a, b in zip(confirm, confirm[1:])):
-            return wait("Confirmation candles are not strictly chronological.")
-        if confirm[-1].timestamp > data[-1].timestamp:
-            return wait("Higher-timeframe confirmation is newer than primary data.")
-        confirm_close = [c.close for c in confirm]
-        c_fast, c_slow = ema(confirm_close, 20), ema(confirm_close, 50)
-        if c_fast is None or c_slow is None:
-            return wait("Higher-timeframe indicator warm-up is incomplete.")
+    if c_fast is not None and c_slow is not None:
         if c_fast > c_slow:
             long_score += 0.30
             reasons.append("Higher timeframe confirms bullish trend")
@@ -128,9 +166,7 @@ def build_horizon_plan(
                            tuple(reasons), ("Evidence is weak or conflicting; no entry is issued.",))
 
     direction = "BUY" if long_score > short_score else "SELL"
-    entry = data[-1].close
-    # Horizon-scaled ATR risk. Broker spread, tick size and position sizing
-    # must be applied by a separate broker-aware risk layer.
+    entry = quote.ask if direction == "BUY" else quote.bid
     risk_distance = volatility * (1.25 if horizon_hours == 2 else 1.75)
     if direction == "BUY":
         stop = entry - risk_distance
@@ -142,6 +178,6 @@ def build_horizon_plan(
         horizon_hours, direction, round(entry, 5), round(stop, 5),
         round(targets[0], 5), round(targets[1], 5), round(targets[2], 5),
         now_timestamp + horizon_hours * 3600, round(best, 3), tuple(reasons),
-        ("Scenario expiry is a review deadline; exit earlier if invalidated.",
-         "Evidence score is not a win probability; account for spread and slippage.")
+        ("Entry uses executable ask for BUY / bid for SELL.",
+         "Apply verified broker tick value, lot step, commission and slippage before sizing.")
     )
