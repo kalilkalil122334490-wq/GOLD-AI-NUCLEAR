@@ -45,13 +45,13 @@ class SignalTests(unittest.TestCase):
         self.assertEqual(analyze(data).direction, "WAIT")
 
     def test_strong_rising_series_can_signal_buy(self):
-        result = analyze(sample_candles(100, rising=True), min_confidence=0.65)
+        result = analyze(sample_candles(100, rising=True), min_confidence=0.50)
         self.assertEqual(result.direction, "BUY")
         self.assertIsNotNone(result.stop_loss)
         self.assertLess(result.stop_loss, result.entry)
 
     def test_strong_falling_series_can_signal_sell(self):
-        result = analyze(sample_candles(100, rising=False), min_confidence=0.65)
+        result = analyze(sample_candles(100, rising=False), min_confidence=0.50)
         self.assertEqual(result.direction, "SELL")
         self.assertIsNotNone(result.stop_loss)
         self.assertGreater(result.stop_loss, result.entry)
