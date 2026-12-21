@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Mapping
+from typing import Iterator, Mapping
 
 from .trade_memory import MemoryAssessment, Outcome, TradeMemory
 
@@ -25,7 +26,7 @@ class SQLiteTradeMemory:
         self.database_path = str(database_path)
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        with self._session() as connection:
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS trade_outcomes (
@@ -42,13 +43,25 @@ class SQLiteTradeMemory:
         connection.row_factory = sqlite3.Row
         return connection
 
+    @contextmanager
+    def _session(self) -> Iterator[sqlite3.Connection]:
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def add(self, outcome: Outcome) -> None:
         outcome.validate()
         payload = json.dumps(
             outcome.features, sort_keys=True, separators=(",", ":"), allow_nan=False
         )
         try:
-            with self._connect() as connection:
+            with self._session() as connection:
                 connection.execute(
                     """
                     INSERT INTO trade_outcomes (setup_id, realized_r, features_json)
@@ -60,7 +73,7 @@ class SQLiteTradeMemory:
             raise ValueError("setup_id already exists") from exc
 
     def _load(self) -> TradeMemory:
-        with self._connect() as connection:
+        with self._session() as connection:
             rows = connection.execute(
                 """
                 SELECT setup_id, realized_r, features_json
