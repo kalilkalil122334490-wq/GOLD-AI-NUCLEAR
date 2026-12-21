@@ -62,7 +62,10 @@ class TradeMemory:
 
     @staticmethod
     def _distance(left: Mapping[str, float], right: Mapping[str, float]) -> float:
-        keys = sorted(set(left) & set(right))
+        # Partial feature overlap can create misleadingly close matches.
+        if set(left) != set(right):
+            return float("inf")
+        keys = sorted(left)
         if not keys:
             return float("inf")
         return sqrt(sum((left[key] - right[key]) ** 2 for key in keys) / len(keys))
