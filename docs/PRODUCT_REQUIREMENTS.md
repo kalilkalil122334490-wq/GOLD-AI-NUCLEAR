@@ -69,3 +69,22 @@ Implementation policy:
 
 ## 9. Development status update
 The first indicator module currently implements SMA, Bollinger Bands, MACD, Stochastic, Williams %R, CCI, OBV, VWAP, Donchian Channels, ADX/DMI and classic pivots. Other listed indicators remain planned. A separate automated test file covers the implemented functions. The initial engine still has no verified live feed, production signal calibration, Android chart or push-notification delivery.
+
+## 10. Trade memory and evidence-based learning
+- Persist every emitted setup and its eventual outcome, including BUY, SELL, WATCH and WAIT decisions where applicable. Store the market snapshot at decision time: OHLC/tick-derived features, timeframe, spread, session, news context, indicator values/parameters, confirmed swing anchors, Fibonacci levels, entry/stop/targets, risk/reward, evidence, counter-evidence and engine version.
+- Track trade lifecycle and outcome: triggered/not triggered, filled or paper-filled assumptions, exit reason, realized R multiple, maximum favorable/adverse excursion, fees/spread/slippage assumptions and timestamps. Distinguish a signal outcome from a real user's broker execution; never infer a fill that was not observed.
+- Build a labeled historical pattern library from completed outcomes. Compare new setups with prior winners and losers using time-aware, normalized features and regime context. Show the closest analogues and which conditions match or differ.
+- Winning examples may raise confidence only when a sufficiently large, relevant sample supports it. Losing examples may reduce confidence or block a setup only when repeated, statistically supported failure conditions are present. A single win or loss must never dictate a rule.
+- Prevent leakage: use chronological train/validation/test splits, walk-forward evaluation and out-of-sample calibration. Do not use future candles, later news revisions or outcome-derived fields as inputs to a past decision.
+- Use minimum sample sizes, uncertainty intervals, regime segmentation, drift monitoring and rollback/versioning. If evidence is sparse, contradictory or the market regime has changed, fall back to conservative WAIT rather than pretending the model has learned.
+- Record why a setup was accepted, downgraded or rejected, and retain an auditable model/rule version so every recommendation can be explained and reproduced.
+- User controls must allow review/export and deletion of journal data. Protect personal/account data; never commit it to the public repository.
+- Learning initially informs recommendations and paper-trading only. It must not place broker orders automatically.
+
+## 11. Fibonacci calculation and confluence rules
+- Calculate retracements and extensions only from explicit, confirmed swing anchors; record anchor prices, timestamps, direction and timeframe.
+- Support standard retracements 0, 23.6, 38.2, 50, 61.8, 78.6 and 100 percent, plus configurable extensions such as 127.2, 161.8 and 261.8 percent.
+- Recompute levels when a new confirmed swing structure forms, while preserving the prior anchor/version for audit. Developing swings and provisional levels must be visibly distinguished from confirmed ones.
+- Treat Fibonacci as contextual levels, not standalone buy/sell triggers. Require price-action confirmation and evaluate confluence with structure, support/resistance, volatility, trend, liquidity and risk.
+- Test anchor selection, direction, zero-range swings, missing candles, timeframe boundaries and non-repainting behavior.
+
