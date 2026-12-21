@@ -1,2 +1,46 @@
-# GOLD-AI-NUCLEAR
-GOLD AI PRO is an advanced AI-powered gold trading assistant designed to analyze XAUUSD charts, provide trading signals, calculate risk management, track trades, and help traders make smarter trading decisions. Built for Android with Telegram bot integration and real-time market analysis.
+# GOLD AI NUCLEAR
+
+**Independent XAUUSD trading-intelligence platform for Android, XM and MetaTrader 5.**
+
+GOLD AI NUCLEAR is being developed as a gold-specific research and decision-support system. It is not connected to a live broker account yet and does not place trades.
+
+## Product scope
+
+- Live XAUUSD market feed through a verified MT5 bridge (integration is a later milestone).
+- Candlestick chart with M1, M5, M15, M30, H1 and H4 views.
+- Multi-timeframe technical analysis: EMA, RSI, ATR, swing highs/lows, support/resistance, trendlines and Fibonacci.
+- Pattern and market-structure detection, liquidity sweeps and false-breakout analysis when sufficient data exists.
+- Economic-calendar/news context with source timestamps.
+- Evidence-scored BUY / SELL / WAIT decisions with entry, invalidation, stop and targets.
+- Conservative signal gate: conflicting, stale or incomplete evidence must produce WAIT, not a forced trade.
+- Risk controls, trade journal and Android push notifications.
+- Automated tests and walk-forward evaluation before any strategy is considered production-ready.
+
+## Repository layout
+
+```
+engine/                 Python analysis engine
+tests/                  Automated engine tests
+android/                Android application (planned)
+.github/workflows/      Continuous integration
+```
+
+## Run the engine tests
+
+Python 3.11+:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Safety and data integrity
+
+- No hard-coded API keys, broker passwords or Telegram tokens. Use environment variables / secret storage.
+- Never treat demo candles or sample payloads as live market data.
+- Every market-data record must carry its source and timestamp.
+- No signal is guaranteed. The engine may return WAIT whenever evidence is insufficient or contradictory.
+- Broker execution is out of scope until data quality, risk controls and paper-trading tests pass.
+
+## Current status
+
+Initial Python analysis core and tests are under development. MT5 connectivity, Android UI, live chart streaming, news integration and push notifications are not yet implemented or verified.
