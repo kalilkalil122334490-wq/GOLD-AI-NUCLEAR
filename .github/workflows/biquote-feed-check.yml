@@ -22,6 +22,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Validate provider adapter tests
-        run: python -m unittest tests.test_biquote -v
+        run: python -m unittest discover -s tests -p 'test_biquote.py' -v
       - name: Verify live XAUUSD quote and seven candle timeframes
         run: python scripts/check_biquote_feed.py
