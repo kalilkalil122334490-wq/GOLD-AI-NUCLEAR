@@ -38,10 +38,22 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+      - name: Verify APK integrity, package and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          BADGING="$(\$ANDROID_HOME/build-tools/35.0.0/aapt dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='com.goldainuclear.app'"
+          echo "$BADGING" | grep -F "sdkVersion:'23'"
+          \$ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose "$APK"
+          sha256sum "$APK"
+      - name: Upload verified APK
         uses: actions/upload-artifact@v4
         with:
-          name: GOLD-AI-NUCLEAR-debug-APK
+          name: GOLD-AI-NUCLEAR-verified-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
