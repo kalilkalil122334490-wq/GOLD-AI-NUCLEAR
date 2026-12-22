@@ -1,0 +1,93 @@
+package com.goldainuclear.app;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.View;
+import java.util.List;
+
+/** Lightweight OHLC candlestick renderer fed by the same validated snapshot as the quote. */
+final class CandlestickChartView extends View {
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private List<YahooGoldFeed.Candle> candles;
+    private final int up = 0xFF15966A;
+    private final int down = 0xFFE05252;
+    private final int grid = 0xFFE7EDF2;
+    private final int ink = 0xFF536273;
+
+    CandlestickChartView(Context context) {
+        super(context);
+        setBackgroundColor(0xFFFFFFFF);
+    }
+
+    void setCandles(List<YahooGoldFeed.Candle> value) {
+        candles = value;
+        invalidate();
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        float w = getWidth(), h = getHeight();
+        float left = 14f, right = w - 64f, top = 16f, bottom = h - 22f;
+        if (right <= left || bottom <= top) return;
+
+        paint.setStrokeWidth(1f);
+        paint.setColor(grid);
+        for (int i = 0; i <= 4; i++) {
+            float y = top + (bottom - top) * i / 4f;
+            canvas.drawLine(left, y, right, y, paint);
+        }
+        if (candles == null || candles.isEmpty()) {
+            paint.setColor(ink);
+            paint.setTextSize(14f);
+            canvas.drawText("Waiting for verified OHLC candles", left + 8f, (top + bottom) / 2f, paint);
+            return;
+        }
+
+        int start = Math.max(0, candles.size() - 90);
+        int count = candles.size() - start;
+        double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
+        for (int i = start; i < candles.size(); i++) {
+            YahooGoldFeed.Candle c = candles.get(i);
+            min = Math.min(min, c.low);
+            max = Math.max(max, c.high);
+        }
+        double span = Math.max(max - min, Math.max(max * 0.0005, 0.01));
+        min -= span * 0.08;
+        max += span * 0.08;
+        final double low = min, range = max - min;
+        for (int i = 0; i <= 4; i++) {
+            double p = max - range * i / 4.0;
+            paint.setColor(ink);
+            paint.setTextSize(10f);
+            canvas.drawText(String.format(java.util.Locale.US, "%.2f", p), right + 5f,
+                top + (bottom - top) * i / 4f + 4f, paint);
+        }
+
+        float slot = (right - left) / count;
+        float body = Math.max(2f, Math.min(9f, slot * 0.62f));
+        for (int i = 0; i < count; i++) {
+            YahooGoldFeed.Candle c = candles.get(start + i);
+            float x = left + slot * (i + 0.5f);
+            float yHigh = bottom - (float)((c.high - low) / range) * (bottom - top);
+            float yLow = bottom - (float)((c.low - low) / range) * (bottom - top);
+            float yOpen = bottom - (float)((c.open - low) / range) * (bottom - top);
+            float yClose = bottom - (float)((c.close - low) / range) * (bottom - top);
+            int color = c.close >= c.open ? up : down;
+            paint.setColor(color);
+            paint.setStrokeWidth(1.3f);
+            canvas.drawLine(x, yHigh, x, yLow, paint);
+            float y1 = Math.min(yOpen, yClose), y2 = Math.max(yOpen, yClose);
+            if (y2 - y1 < 1.5f) y2 = y1 + 1.5f;
+            canvas.drawRect(new RectF(x - body / 2f, y1, x + body / 2f, y2), paint);
+        }
+        YahooGoldFeed.Candle last = candles.get(candles.size() - 1);
+        float yLast = bottom - (float)((last.close - low) / range) * (bottom - top);
+        paint.setColor(0xFF2475C7);
+        paint.setStrokeWidth(1.2f);
+        paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{5f,4f},0));
+        canvas.drawLine(left, yLast, right, yLast, paint);
+        paint.setPathEffect(null);
+    }
+}
