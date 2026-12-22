@@ -47,19 +47,22 @@ final class SampledSignalEngine {
     private static Frame frame(List<XausSpotFeed.Candle> data, long seconds, long now) {
         Frame out=new Frame();
         if(data==null || data.size()<35) return out;
-        int n=data.size();
+        // Exclude the newest forming bucket: signals may only use completed bars.
+        int n=data.size()-1;
+        if (n < 35) return out;
+        List<XausSpotFeed.Candle> closed=data.subList(0,n);
         for(int i=n-35;i<n;i++) {
-            XausSpotFeed.Candle x=data.get(i);
+            XausSpotFeed.Candle x=closed.get(i);
             if (!finite(x.open)||!finite(x.high)||!finite(x.low)||!finite(x.close) ||
                 x.low<=0 || x.high<x.low || x.open<x.low || x.open>x.high ||
                 x.close<x.low || x.close>x.high || x.samples<2) return out;
-            if(i>n-8 && data.get(i).timestamp-data.get(i-1).timestamp>seconds*2) return out;
+            if(i>n-8 && closed.get(i).timestamp-closed.get(i-1).timestamp>seconds*2) return out;
         }
-        XausSpotFeed.Candle last=data.get(n-1);
+        XausSpotFeed.Candle last=closed.get(n-1);
         if(now-last.timestamp>seconds*2 || last.timestamp>now) return out;
         double[] closes=new double[n];
-        for(int i=0;i<n;i++) closes[i]=data.get(i).close;
-        double fast=ema(closes,9), slow=ema(closes,21), rsi=rsi(closes,14), atr=atr(data,14);
+        for(int i=0;i<n;i++) closes[i]=closed.get(i).close;
+        double fast=ema(closes,9), slow=ema(closes,21), rsi=rsi(closes,14), atr=atr(closed,14);
         if(!finite(fast)||!finite(slow)||!finite(rsi)||!finite(atr)||atr<=0) return out;
         double longScore=0, shortScore=0;
         if(fast>slow) longScore+=0.35; else if(fast<slow) shortScore+=0.35;
