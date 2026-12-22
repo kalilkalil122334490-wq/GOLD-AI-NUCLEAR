@@ -159,7 +159,13 @@ public class MainActivity extends Activity {
         if(historyView!=null) historyView.setText(loadSignalHistory());
     }
 
-    private String newsWarning(String direction){\n        if(latestNews==null)return "\\nالأخبار: بانتظار تحديث المصادر؛ لم تُستخدم لتأكيد هذه الإشارة.";\n        boolean conflict=(direction.equals("BUY")&&latestNews.bias<0)||(direction.equals("SELL")&&latestNews.bias>0);\n        return conflict?"\\nتحذير: الميل الإخباري المتاح يعاكس اتجاه الإشارة؛ تحقق من الخبر الأصلي قبل أي قرار.":"\\n"+latestNews.confirmation();\n    }\n\n    private void createNotificationChannel(){
+    private String newsWarning(String direction){
+        if(latestNews==null)return "\nالأخبار: بانتظار تحديث المصادر؛ لم تُستخدم لتأكيد هذه الإشارة.";
+        boolean conflict=(direction.equals("BUY")&&latestNews.bias<0)||(direction.equals("SELL")&&latestNews.bias>0);
+        return conflict?"\nتحذير: الميل الإخباري المتاح يعاكس اتجاه الإشارة؛ تحقق من الخبر الأصلي قبل أي قرار.":"\n"+latestNews.confirmation();
+    }
+
+    private void createNotificationChannel(){
         if(Build.VERSION.SDK_INT>=26){
             NotificationChannel channel=new NotificationChannel(NOTIFICATION_CHANNEL,"تنبيهات توصيات الذهب",NotificationManager.IMPORTANCE_HIGH);
             channel.setDescription("إشعارات عند ظهور إشارة BUY أو SELL جديدة في GOLD AI NUCLEAR");
