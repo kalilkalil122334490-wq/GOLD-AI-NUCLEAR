@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private CandleChartView chart;
     private volatile String selectedFrame = "M1";
     private volatile boolean alive = true;
-    private String activeSignal = "WAIT";
+    private volatile String activeSignal = "WAIT";
     private long signalIssuedAt = 0L;
     private String consensusBaseText = "لم يكتمل فحص الأطر بعد.";
     private TextView pending;
@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         boolean directionChanged = !result.direction.equals(activeSignal);
         List<PendingSignalEngine.Signal> proposed = new ArrayList<>();
         if (("BUY".equals(result.direction) || "SELL".equals(result.direction)) &&
-                (directionChanged || pendingSignals.isEmpty())) {
+                directionChanged) {
             try {
                 BiquoteClient.Quote q = BiquoteClient.quote();
                 List<BiquoteClient.Bar> m15 = BiquoteClient.candles("M15");
@@ -156,11 +156,10 @@ public class MainActivity extends Activity {
             }
         }
         final List<PendingSignalEngine.Signal> nextPending = proposed;
-        final boolean replacePending = directionChanged ||
-                (("BUY".equals(result.direction) || "SELL".equals(result.direction)) && pendingSignals.isEmpty());
+        final boolean isDirectional = "BUY".equals(result.direction) || "SELL".equals(result.direction);
         runOnUiThread(() -> {
             if (!alive) return;
-            if (replacePending) {
+            if (directionChanged || (isDirectional && pendingSignals.isEmpty())) {
                 pendingSignals.clear();
                 pendingSignals.addAll(nextPending);
                 renderPendingSignals();
