@@ -35,8 +35,8 @@ def propose_pending_signals(
     now_timestamp: int,
     timeframe: str = "M15",
     validity_seconds: int = 3600,
-    min_distance_atr: float = 0.15,
-    max_distance_atr: float = 2.0,
+    min_distance_atr: float = 0.05,
+    max_distance_atr: float = 3.0,
 ) -> tuple[PendingSignal, ...]:
     """Propose breakout/retest setups only when levels and volatility are valid.
 
