@@ -57,10 +57,11 @@ final class XausSpotFeed {
         final String source;
         final List<Candle> candles;
         final double bid, ask, spread;
-        Snapshot(double price, long timestamp, double bid, double ask, double spread, List<Candle> candles) {
+        final String candleStatus;
+        Snapshot(double price, long timestamp, double bid, double ask, double spread, List<Candle> candles, String candleStatus) {
             this.price=price; this.timestamp=timestamp; this.bid=bid; this.ask=ask; this.spread=spread;
             this.source="Biquote • XAUUSD • MT5-derived indicative feed";
-            this.candles=candles;
+            this.candles=candles; this.candleStatus=candleStatus;
         }
     }
 
@@ -70,7 +71,7 @@ final class XausSpotFeed {
     private final Map<String,List<Candle>> bars = new HashMap<>();
     private Callback callback;
     private String timeframe="M15";
-    private boolean running=false, inFlight=false;
+    private boolean running=false, inFlight=false, refreshRequested=false;
     private double latestPrice=Double.NaN, latestBid=Double.NaN, latestAsk=Double.NaN, latestSpread=Double.NaN;
     private long latestTimestamp=0;
 
@@ -82,7 +83,14 @@ final class XausSpotFeed {
         running=true; poll();
     }
 
-    synchronized void setTimeframe(String selectedTimeframe) { timeframe=selectedTimeframe; }
+    void setTimeframe(String selectedTimeframe) {
+        synchronized(this) { timeframe=selectedTimeframe; refreshRequested=true; }
+        handler.post(() -> {
+            synchronized(this) { if(!running || inFlight) return; }
+            handler.removeCallbacks(pollTask);
+            poll();
+        });
+    }
 
     synchronized List<Candle> getCandles(String selectedTimeframe) {
         List<Candle> found=bars.get(selectedTimeframe);
@@ -124,24 +132,34 @@ final class XausSpotFeed {
                 // Signal frames are always refreshed; the selected chart frame is added as needed.
                 String[] frames = selected.equals("M1")||selected.equals("M5")||selected.equals("M15")
                     ? new String[]{"M1","M5","M15"} : new String[]{"M1","M5","M15",selected};
+                StringBuilder candleErrors=new StringBuilder();
                 for(String frame:frames) {
                     try {
                         int limit=frame.equals("M1")?300:(frame.equals("M5")?288:(frame.equals("M15")?192:200));
                         List<Candle> loaded=fetchBars(frame,limit);
                         if(!loaded.isEmpty()) synchronized(this) { bars.put(frame,loaded); }
-                    } catch(Exception ignored) { /* Keep prior bars; engine freshness checks decide WAIT. */ }
+                    } catch(Exception ex) {
+                        if(candleErrors.length()>0) candleErrors.append(" • ");
+                        candleErrors.append(frame).append(": ").append(ex.getMessage()==null?"فشل التحميل":ex.getMessage());
+                    }
                 }
                 List<Candle> selectedBars;
                 synchronized(this) { selectedBars=new ArrayList<>(bars.containsKey(selected)?bars.get(selected):Collections.emptyList()); }
-                snapshot=new Snapshot(mid,ts,bid,ask,spread,selectedBars);
+                snapshot=new Snapshot(mid,ts,bid,ask,spread,selectedBars,
+                    candleErrors.length()==0 ? "تم تحديث الشموع المطلوبة بنجاح" : "تعذر تحديث بعض الأطر: "+candleErrors);
             } catch(Exception ex) {
                 error=ex.getMessage()==null?"تعذر الاتصال بمصدر Biquote":ex.getMessage();
             }
             final Snapshot result=snapshot; final String failure=error;
             MAIN.post(() -> {
-                inFlight=false;
+                boolean refreshNow;
+                synchronized(XausSpotFeed.this) {
+                    inFlight=false;
+                    refreshNow=refreshRequested;
+                    refreshRequested=false;
+                }
                 if(callback!=null && running) callback.onUpdate(result,failure);
-                if(running) handler.postDelayed(pollTask,result!=null?POLL_MS:60_000L);
+                if(running) handler.postDelayed(pollTask,refreshNow?0L:(result!=null?POLL_MS:60_000L));
             });
         });
     }
