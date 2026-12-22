@@ -9,11 +9,11 @@ import java.util.List;
 
 final class CandleChartView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private List<BiquoteClient.Bar> bars = new ArrayList<>();
+    private List<BiquoteClient.Bar> bars = new ArrayList<>();\n    private MarketSnapshot snapshot;
 
     CandleChartView(Context context) { super(context); setBackgroundColor(0xFF101C2B); }
 
-    void setBars(List<BiquoteClient.Bar> value) {
+    void setSnapshot(MarketSnapshot value) { snapshot = value; postInvalidate(); }\n\n    void setBars(List<BiquoteClient.Bar> value) {
         bars = value == null ? new ArrayList<>() : new ArrayList<>(value);
         postInvalidate();
     }
@@ -28,6 +28,14 @@ final class CandleChartView extends View {
         }
         int start = Math.max(0, bars.size() - 90);
         double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
+        if (snapshot != null) {
+            drawLevel(canvas, snapshot.resistance, min, max, top, bottom, 0xFFFF6577, "R");
+            drawLevel(canvas, snapshot.support, min, max, top, bottom, 0xFF28C89A, "S");
+            double span = max - min;
+            drawLevel(canvas, max - span * 0.382, min, max, top, bottom, 0xFF7D8FA5, "38.2");
+            drawLevel(canvas, max - span * 0.500, min, max, top, bottom, 0xFF7D8FA5, "50");
+            drawLevel(canvas, max - span * 0.618, min, max, top, bottom, 0xFF7D8FA5, "61.8");
+        }
         for (int i = start; i < bars.size(); i++) {
             BiquoteClient.Bar b = bars.get(i);
             min = Math.min(min, b.low); max = Math.max(max, b.high);
