@@ -52,9 +52,15 @@ public class MainActivity extends Activity {
         row.addView(b,new LinearLayout.LayoutParams(0,dp(46),1f));
         b.setOnClickListener(v->setTimeframe(tf));
     }
+    private TimeZone brokerTimeZone(long seconds){
+        Date moment=new Date(seconds*1000L);
+        boolean usSummer=TimeZone.getTimeZone("America/New_York").inDaylightTime(moment);
+        return TimeZone.getTimeZone(usSummer?"GMT+03:00":"GMT+02:00");
+    }
     private String localTime(long seconds){
         SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.getDefault());
-        f.setTimeZone(TimeZone.getTimeZone("GMT+02:00"));return f.format(new Date(seconds*1000L))+" • توقيت خادم التداول GMT+2";
+        TimeZone zone=brokerTimeZone(seconds);f.setTimeZone(zone);
+        return f.format(new Date(seconds*1000L))+" • توقيت خادم JustMarkets "+zone.getID();
     }
     private void refreshChartFromStore(){
         if(feed==null)return;
@@ -78,7 +84,7 @@ public class MainActivity extends Activity {
     }
     private String fmt(double v){return String.format(Locale.US,"%.2f",v);}
     private String marketSession(long seconds){
-        Calendar cal=Calendar.getInstance(TimeZone.getTimeZone("GMT+02:00"),Locale.US);
+        Calendar cal=Calendar.getInstance(brokerTimeZone(seconds),Locale.US);
         cal.setTimeInMillis(seconds*1000L);
         int day=cal.get(Calendar.DAY_OF_WEEK), minute=cal.get(Calendar.HOUR_OF_DAY)*60+cal.get(Calendar.MINUTE);
         if(day==Calendar.SATURDAY || day==Calendar.SUNDAY) return "السوق مغلق حسب جدول XAUUSD";
@@ -117,7 +123,7 @@ public class MainActivity extends Activity {
         chart.setMinimumHeight(dp(360));
         chart.setContentDescription("مخطط شموع الذهب XAUUSD");
         chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(430)));
-        section(chartScreen,"مواعيد التداول والتوقيت","يعرض التطبيق أوقات الإشارات وفق توقيت خادم JustMarkets GMT+2. جدول XAUUSD المنشور: الاثنين 01:01–23:58، ومن الثلاثاء إلى الجمعة 01:00–23:58، والسبت والأحد مغلقان. توجد استراحة يومية بعد 23:58 حتى الافتتاح التالي. قد تتغير المواعيد في العطلات؛ راجع مواصفات الرمز داخل MT5. مصدر السعر والشموع Biquote إرشادي وليس اتصالاً بحساب JustMarkets.");
+        section(chartScreen,"مواعيد التداول والتوقيت","يعرض التطبيق أوقات الإشارات وفق توقيت خادم JustMarkets (GMT+2 شتاءً وGMT+3 صيفاً وفق تغيير التوقيت الأمريكي). جدول XAUUSD المنشور حالياً: الاثنين 01:01–23:58، ومن الثلاثاء إلى الجمعة 01:00–23:58، والسبت والأحد مغلقان. توجد استراحة يومية بعد 23:58 حتى الافتتاح التالي. قد تتغير المواعيد في العطلات؛ راجع مواصفات الرمز داخل MT5. مصدر السعر والشموع Biquote إرشادي وليس اتصالاً بحساب JustMarkets.");
         chartScroll.addView(chartScreen);
 
         ScrollView signalsScroll=new ScrollView(this);
