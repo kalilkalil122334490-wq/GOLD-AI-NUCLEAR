@@ -140,12 +140,12 @@ final class CandlestickChartView extends View {
         }
 
         int count = Math.min(visibleCount(), drawCandles.size());
-        int end = Math.max(count, candles.size() - panOffset);
+        int end = Math.max(count, drawCandles.size() - panOffset);
         int start = Math.max(0, end - count);
         count = end - start;
         double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
         for (int i = start; i < end; i++) {
-            XausSpotFeed.Candle c = candles.get(i);
+            XausSpotFeed.Candle c = drawCandles.get(i);
             min = Math.min(min, c.low);
             max = Math.max(max, c.high);
         }
@@ -172,7 +172,7 @@ final class CandlestickChartView extends View {
         canvas.drawText((provisional ? "سعر مباشر • بانتظار تكوّن الشمعة" : "شموع "+timeframe+" • "+count+" شمعة مرصودة"),
             left + 3f, top + dp(12), paint);
         for (int i = 0; i < count; i++) {
-            XausSpotFeed.Candle c = candles.get(start + i);
+            XausSpotFeed.Candle c = drawCandles.get(start + i);
             float x = left + slot * (i + 0.5f);
             float yHigh = bottom - (float)((c.high - low) / range) * (bottom - top);
             float yLow = bottom - (float)((c.low - low) / range) * (bottom - top);
@@ -200,11 +200,11 @@ final class CandlestickChartView extends View {
         if (!Double.isNaN(quotePrice) && quotePrice > 0 && count >= 7) {
             double support = Double.NaN, resistance = Double.NaN;
             for (int i = start + 2; i < end - 2; i++) {
-                XausSpotFeed.Candle p = candles.get(i);
+                XausSpotFeed.Candle p = drawCandles.get(i);
                 boolean pivotLow = true, pivotHigh = true;
                 for (int j = i - 2; j <= i + 2; j++) {
                     if (j == i) continue;
-                    XausSpotFeed.Candle q = candles.get(j);
+                    XausSpotFeed.Candle q = drawCandles.get(j);
                     if (q.low <= p.low) pivotLow = false;
                     if (q.high >= p.high) pivotHigh = false;
                 }
@@ -235,10 +235,10 @@ final class CandlestickChartView extends View {
             // Confirmed swing trendlines: each pivot has two bars on its right.
             int lowA=-1, lowB=-1, highA=-1, highB=-1;
             for (int i=start+2;i<end-2;i++) {
-                XausSpotFeed.Candle p=candles.get(i);
+                XausSpotFeed.Candle p=drawCandles.get(i);
                 boolean pl=true, ph=true;
                 for(int j=i-2;j<=i+2;j++) if(j!=i) {
-                    XausSpotFeed.Candle q=candles.get(j);
+                    XausSpotFeed.Candle q=drawCandles.get(j);
                     if(q.low<=p.low) pl=false;
                     if(q.high>=p.high) ph=false;
                 }
@@ -248,7 +248,7 @@ final class CandlestickChartView extends View {
             paint.setPathEffect(null);
             paint.setStrokeWidth(2f);
             if(lowA>=start && lowB>lowA) {
-                XausSpotFeed.Candle a=candles.get(lowA), b=candles.get(lowB);
+                XausSpotFeed.Candle a=drawCandles.get(lowA), b=drawCandles.get(lowB);
                 if(b.low>a.low) {
                     float x1=left+slot*(lowA-start+0.5f), x2=left+slot*(lowB-start+0.5f);
                     float y1=bottom-(float)((a.low-low)/range)*(bottom-top);
@@ -261,7 +261,7 @@ final class CandlestickChartView extends View {
                 }
             }
             if(highA>=start && highB>highA) {
-                XausSpotFeed.Candle a=candles.get(highA), b=candles.get(highB);
+                XausSpotFeed.Candle a=drawCandles.get(highA), b=drawCandles.get(highB);
                 if(b.high<a.high) {
                     float x1=left+slot*(highA-start+0.5f), x2=left+slot*(highB-start+0.5f);
                     float y1=bottom-(float)((a.high-low)/range)*(bottom-top);
@@ -277,10 +277,10 @@ final class CandlestickChartView extends View {
             // Fibonacci retracement levels from the latest confirmed visible swing.
             int lastPivotLow=-1, lastPivotHigh=-1;
             for(int i=start+2;i<end-2;i++) {
-                XausSpotFeed.Candle p=candles.get(i);
+                XausSpotFeed.Candle p=drawCandles.get(i);
                 boolean pl=true, ph=true;
                 for(int j=i-2;j<=i+2;j++) if(j!=i) {
-                    XausSpotFeed.Candle q=candles.get(j);
+                    XausSpotFeed.Candle q=drawCandles.get(j);
                     if(q.low<=p.low) pl=false;
                     if(q.high>=p.high) ph=false;
                 }
@@ -289,11 +289,11 @@ final class CandlestickChartView extends View {
             }
             double swingLow=Double.NaN, swingHigh=Double.NaN;
             if(lastPivotLow>=start && lastPivotHigh>lastPivotLow) {
-                swingLow=candles.get(lastPivotLow).low;
-                swingHigh=candles.get(lastPivotHigh).high;
+                swingLow=drawCandles.get(lastPivotLow).low;
+                swingHigh=drawCandles.get(lastPivotHigh).high;
             } else if(lastPivotHigh>=start && lastPivotLow>lastPivotHigh) {
-                swingHigh=candles.get(lastPivotHigh).high;
-                swingLow=candles.get(lastPivotLow).low;
+                swingHigh=drawCandles.get(lastPivotHigh).high;
+                swingLow=drawCandles.get(lastPivotLow).low;
             }
             if(!Double.isNaN(swingLow)&&!Double.isNaN(swingHigh)&&swingHigh>swingLow) {
                 double swing=swingHigh-swingLow;
@@ -317,8 +317,8 @@ final class CandlestickChartView extends View {
 
             // Pattern labels are only shown when enough quote samples formed each bar.
             for(int i=Math.max(start+1,end-18);i<end;i++) {
-                XausSpotFeed.Candle p=candles.get(i);
-                XausSpotFeed.Candle prev=candles.get(i-1);
+                XausSpotFeed.Candle p=drawCandles.get(i);
+                XausSpotFeed.Candle prev=drawCandles.get(i-1);
                 if(p.samples<4 || prev.samples<4) continue;
                 double bodySize=Math.abs(p.close-p.open), r=p.high-p.low;
                 if(r<=0) continue;
