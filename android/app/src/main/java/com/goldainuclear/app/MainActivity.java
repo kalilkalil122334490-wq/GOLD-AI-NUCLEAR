@@ -175,11 +175,11 @@ public class MainActivity extends Activity {
         String[] analysts = { "1. اتجاه الأطر الزمنية المتعددة", "2. المتوسطات المتحركة EMA", "3. مؤشر القوة النسبية RSI", "4. زخم MACD", "5. قوة الاتجاه ADX", "6. التذبذب ATR", "7. نطاقات بولينجر", "8. مؤشر Stochastic", "9. مؤشر Williams %R", "10. زخم CCI", "11. الدعم والمقاومة", "12. مستويات فيبوناتشي", "13. نماذج الشموع اليابانية", "14. تأكيد الاختراق", "15. الاختراق الكاذب / مصيدة السيولة", "16. مناطق العرض والطلب", "17. حالة السوق", "18. تقييم المخاطرة والعائد", "19. مخاطر الأخبار الاقتصادية", "20. مراجعة سجل الصفقات" };
         StringBuilder analystStatus = new StringBuilder();
         for (String analyst : analysts) {
-            if (analystStatus.length() > 0) analystStatus.append("\\n");
+            if (analystStatus.length() > 0) analystStatus.append("\n");
             analystStatus.append(analyst).append("  —  بانتظار البيانات");
         }
         section(signalsScreen, "حالة المحللين", analystStatus.toString()
-            + "\\nلن يبدأ التحليل قبل ربط شموع XAUUSD حديثة وموثوقة.");
+            + "\nلن يبدأ التحليل قبل ربط شموع XAUUSD حديثة وموثوقة.");
         section(signalsScreen, "رادار الأخبار الاقتصادية", "مصدر الأخبار غير متصل حالياً. لن نعرض تنبيهات أخبار غير متحققة.");
         section(signalsScreen, "إدارة الصفقات", "ستظهر هنا التوصيات النشطة والمعلقة والمفعّلة والمنتهية وسجل النتائج بعد ربط مصدر سوق موثوق. لا توجد صفقات حقيقية مسجلة حالياً.");
         Button refreshTrades = new Button(this);
