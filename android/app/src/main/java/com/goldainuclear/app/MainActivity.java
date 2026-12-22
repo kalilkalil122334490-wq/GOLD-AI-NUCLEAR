@@ -5,13 +5,18 @@ import android.os.Bundle;
 import android.graphics.Typeface;
 import android.view.ViewGroup;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
+    private WebView liveChart;
+
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
@@ -40,16 +45,30 @@ public class MainActivity extends Activity {
     }
 
     private WebView createLiveChart() {
-        WebView chart = new WebView(this);
-        chart.setBackgroundColor(0xFFFFFFFF);
-        WebSettings settings = chart.getSettings();
+        liveChart = new WebView(this);
+        liveChart.setBackgroundColor(0xFFFFFFFF);
+        WebSettings settings = liveChart.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
-        chart.setWebChromeClient(new WebChromeClient());
-        chart.setLayoutParams(new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(520)));
+        settings.setSupportZoom(false);
+        liveChart.setWebChromeClient(new WebChromeClient());
+        liveChart.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    view.loadData(
+                        "<html><body style='font-family:sans-serif;padding:18px;color:#263445'>" +
+                        "<h3>Chart unavailable</h3><p>Check your internet connection and reopen the app.</p>" +
+                        "<p>No sample prices are displayed.</p></body></html>",
+                        "text/html", "UTF-8");
+                }
+            }
+        });
+        liveChart.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(500)));
+
         String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'>" +
             "<style>html,body,#tv{margin:0;width:100%;height:100%;background:#fff;overflow:hidden}</style></head><body>" +
             "<div id='tv'></div><script type='text/javascript' src='https://s3.tradingview.com/tv.js'></script>" +
@@ -58,8 +77,8 @@ public class MainActivity extends Activity {
             "'enable_publishing':false,'allow_symbol_change':false,'hide_top_toolbar':false," +
             "'hide_legend':false,'save_image':false,'container_id':'tv'," +
             "'studies':['STD;EMA','STD;RSI']});</script></body></html>";
-        chart.loadDataWithBaseURL("https://www.tradingview.com/", html, "text/html", "UTF-8", null);
-        return chart;
+        liveChart.loadDataWithBaseURL("https://www.tradingview.com/", html, "text/html", "UTF-8", null);
+        return liveChart;
     }
 
     @Override public void onCreate(Bundle state) {
@@ -77,18 +96,24 @@ public class MainActivity extends Activity {
         title.setTextColor(0xFF10243A);
         root.addView(title);
         root.addView(text("XAUUSD • Live reference chart", 15, false));
-        section(root, "LIVE GOLD CHART • OANDA", "Live XAUUSD reference chart provided by TradingView. Quote may differ from your broker.");
+        section(root, "LIVE GOLD CHART • OANDA", "TradingView live reference chart. OANDA quote may differ from JustMarkets.");
         root.addView(createLiveChart());
-        section(root, "TIMEFRAMES", "Use the chart timeframe selector: 1m • 5m • 15m • 30m • 1h • 4h • 1D");
-        section(root, "SIGNAL ENGINE", "WAIT — the live chart is visual reference only. Verified OHLC feed is not yet connected to the analysis engine; no trade signal is invented.");
-        section(root, "PENDING & MARKET ORDERS", "BUY / SELL and LIMIT / STOP recommendations remain disabled until verified candles, spread and broker contract specifications are available.");
-        section(root, "STATUS", "Chart connection requires internet. If the chart does not load, check the phone connection and retry.");
+        section(root, "TIMEFRAMES", "Select M1 • M5 • M15 • M30 • H1 • H4 • D1 from the chart toolbar.");
+        section(root, "SIGNAL ENGINE", "WAIT — the chart is visual reference only. Verified OHLC candles are not yet connected to the analysis engine.");
+        section(root, "PENDING IDEAS", "BUY LIMIT / SELL LIMIT / BUY STOP / SELL STOP are not enabled until verified market data and broker specifications are available.");
+        section(root, "DATA INTEGRITY", "No fabricated candles or prices. A disconnected or stale feed must never produce a trade signal.");
         scroll.addView(root);
         setContentView(scroll);
     }
 
     @Override public void onDestroy() {
-        // Release the embedded browser with the Activity lifecycle.
+        if (liveChart != null) {
+            liveChart.stopLoading();
+            liveChart.loadUrl("about:blank");
+            liveChart.removeAllViews();
+            liveChart.destroy();
+            liveChart = null;
+        }
         super.onDestroy();
     }
 }
