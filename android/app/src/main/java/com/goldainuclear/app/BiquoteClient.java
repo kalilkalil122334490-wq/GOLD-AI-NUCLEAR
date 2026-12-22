@@ -117,6 +117,9 @@ final class BiquoteClient {
             previous = ts;
         }
         if (result.size() < 60) throw new Exception("Insufficient candles: " + result.size() + " (need 60)");
+        long now = System.currentTimeMillis() / 1000L;
+        if (now - previous > intervalSeconds * 2L + 60L)
+            throw new Exception("Latest " + frame + " candle is stale");
         return result;
     }
 }
