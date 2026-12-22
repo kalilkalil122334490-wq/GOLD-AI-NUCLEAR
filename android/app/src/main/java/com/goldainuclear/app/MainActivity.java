@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (alive && frame.equals(selectedFrame)) {
                     chart.setBars(bars);
+                    chart.setSnapshot(snapshot);
                     analysis.setText(snapshot == null ? "بيانات غير كافية أو غير صالحة للتحليل." : snapshot.display());
                 }
             });
