@@ -7,10 +7,11 @@ import android.graphics.RectF;
 import android.view.View;
 import java.util.List;
 
-/** Lightweight OHLC candlestick renderer fed by the same validated snapshot as the quote. */
+/** Lightweight OHLC renderer; quote marker uses the exact snapshot quote shown above the chart. */
 final class CandlestickChartView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private List<YahooGoldFeed.Candle> candles;
+    private double quotePrice = Double.NaN;
     private final int up = 0xFF15966A;
     private final int down = 0xFFE05252;
     private final int grid = 0xFFE7EDF2;
@@ -21,15 +22,16 @@ final class CandlestickChartView extends View {
         setBackgroundColor(0xFFFFFFFF);
     }
 
-    void setCandles(List<YahooGoldFeed.Candle> value) {
+    void setMarketData(List<YahooGoldFeed.Candle> value, double lastPrice) {
         candles = value;
+        quotePrice = lastPrice;
         invalidate();
     }
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float w = getWidth(), h = getHeight();
-        float left = 14f, right = w - 64f, top = 16f, bottom = h - 22f;
+        float left = 14f, right = w - 68f, top = 16f, bottom = h - 22f;
         if (right <= left || bottom <= top) return;
 
         paint.setStrokeWidth(1f);
@@ -53,6 +55,10 @@ final class CandlestickChartView extends View {
             min = Math.min(min, c.low);
             max = Math.max(max, c.high);
         }
+        if (!Double.isNaN(quotePrice) && quotePrice > 0) {
+            min = Math.min(min, quotePrice);
+            max = Math.max(max, quotePrice);
+        }
         double span = Math.max(max - min, Math.max(max * 0.0005, 0.01));
         min -= span * 0.08;
         max += span * 0.08;
@@ -74,20 +80,24 @@ final class CandlestickChartView extends View {
             float yLow = bottom - (float)((c.low - low) / range) * (bottom - top);
             float yOpen = bottom - (float)((c.open - low) / range) * (bottom - top);
             float yClose = bottom - (float)((c.close - low) / range) * (bottom - top);
-            int color = c.close >= c.open ? up : down;
-            paint.setColor(color);
+            paint.setColor(c.close >= c.open ? up : down);
             paint.setStrokeWidth(1.3f);
             canvas.drawLine(x, yHigh, x, yLow, paint);
             float y1 = Math.min(yOpen, yClose), y2 = Math.max(yOpen, yClose);
             if (y2 - y1 < 1.5f) y2 = y1 + 1.5f;
             canvas.drawRect(new RectF(x - body / 2f, y1, x + body / 2f, y2), paint);
         }
-        YahooGoldFeed.Candle last = candles.get(candles.size() - 1);
-        float yLast = bottom - (float)((last.close - low) / range) * (bottom - top);
-        paint.setColor(0xFF2475C7);
-        paint.setStrokeWidth(1.2f);
-        paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{5f,4f},0));
-        canvas.drawLine(left, yLast, right, yLast, paint);
-        paint.setPathEffect(null);
+
+        if (!Double.isNaN(quotePrice) && quotePrice > 0) {
+            float yQuote = bottom - (float)((quotePrice - low) / range) * (bottom - top);
+            paint.setColor(0xFF2475C7);
+            paint.setStrokeWidth(1.5f);
+            paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{5f,4f},0));
+            canvas.drawLine(left, yQuote, right, yQuote, paint);
+            paint.setPathEffect(null);
+            paint.setTextSize(10f);
+            canvas.drawText(String.format(java.util.Locale.US, "LIVE %.2f", quotePrice),
+                left + 4f, Math.max(top + 11f, yQuote - 5f), paint);
+        }
     }
 }
