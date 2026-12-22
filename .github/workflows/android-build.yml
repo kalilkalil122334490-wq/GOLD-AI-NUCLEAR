@@ -47,3 +47,4 @@ jobs:
           retention-days: 14
 
 # Rebuild after live XAUUSD chart integration.
+# Verify the latest D1-enabled Android client build.
