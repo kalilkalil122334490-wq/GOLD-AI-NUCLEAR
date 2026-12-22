@@ -12,6 +12,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
+    private static final long REFRESH_INTERVAL_MS = 20000L;
     private TextView livePrice, feedStatus;
     private CandlestickChartView candleChart;
     private String selectedTimeframe = "M1";
@@ -20,7 +21,7 @@ public class MainActivity extends Activity {
     private final Runnable refreshTask = new Runnable() {
         @Override public void run() {
             refreshMarketData();
-            refreshHandler.postDelayed(this, 30000L);
+            refreshHandler.postDelayed(this, REFRESH_INTERVAL_MS);
         }
     };
 
@@ -58,7 +59,9 @@ public class MainActivity extends Activity {
         button.setTextSize(12);
         button.setMinHeight(dp(42));
         button.setOnClickListener(v -> {
+            if (tf.equals(selectedTimeframe)) return;
             selectedTimeframe = tf;
+            feedStatus.setText("Switching to " + tf + "…");
             refreshMarketData();
         });
         root.addView(button, new LinearLayout.LayoutParams(0, dp(46), 1f));
@@ -67,21 +70,28 @@ public class MainActivity extends Activity {
     private void refreshMarketData() {
         if (requestInFlight || feedStatus == null) return;
         requestInFlight = true;
-        feedStatus.setText("FETCHING VERIFIED " + selectedTimeframe + " DATA…");
-        YahooGoldFeed.fetch(selectedTimeframe, (snapshot, error) -> {
+        final String requestedTimeframe = selectedTimeframe;
+        feedStatus.setText("FETCHING " + requestedTimeframe + " MARKET DATA…");
+        YahooGoldFeed.fetch(requestedTimeframe, (snapshot, error) -> {
             requestInFlight = false;
             if (isFinishing() || isDestroyed()) return;
+            // A late response for an older timeframe must never replace the selected chart.
+            if (!requestedTimeframe.equals(selectedTimeframe)) {
+                refreshMarketData();
+                return;
+            }
             if (error != null || snapshot == null) {
                 feedStatus.setText("FEED UNAVAILABLE • " + (error == null ? "No data" : error));
                 livePrice.setText("XAUUSD  —");
-                candleChart.setCandles(null);
+                candleChart.setMarketData(null, Double.NaN);
                 return;
             }
             livePrice.setText(String.format(java.util.Locale.US, "XAUUSD  %.2f", snapshot.lastPrice));
-            candleChart.setCandles(snapshot.candles);
+            candleChart.setMarketData(snapshot.candles, snapshot.lastPrice);
             long age = Math.max(0L, System.currentTimeMillis() / 1000L - snapshot.quoteTimestamp);
             feedStatus.setText(snapshot.source + " • " + snapshot.timeframe + " • "
-                + snapshot.candles.size() + " validated candles • quote age " + age + "s");
+                + snapshot.candles.size() + " validated candles • quote age " + age + "s"
+                + " • refresh target 20s");
         });
     }
 
@@ -117,7 +127,7 @@ public class MainActivity extends Activity {
         chooseTimeframe(row2, "D1");
         root.addView(row2);
 
-        section(root, "LIVE XAUUSD CANDLES", "Price and candles below are taken from the same Yahoo Finance XAUUSD=X snapshot. Indicative data; it may differ from JustMarkets.");
+        section(root, "LIVE XAUUSD CANDLES", "Japanese OHLC candles and the blue live quote marker use the same validated market snapshot as the price header. Indicative Yahoo data may differ from JustMarkets.");
         candleChart = new CandlestickChartView(this);
         root.addView(candleChart, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(285)));
@@ -129,7 +139,7 @@ public class MainActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
         refreshMarketData();
-        refreshHandler.postDelayed(refreshTask, 30000L);
+        refreshHandler.postDelayed(refreshTask, REFRESH_INTERVAL_MS);
     }
 
     @Override public void onDestroy() {
