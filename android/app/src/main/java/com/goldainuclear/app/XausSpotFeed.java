@@ -135,7 +135,8 @@ final class XausSpotFeed {
                 StringBuilder candleErrors=new StringBuilder();
                 for(String frame:frames) {
                     try {
-                        int limit=frame.equals("M1")?300:(frame.equals("M5")?288:(frame.equals("M15")?192:200));
+                        // Consistent history depth: 220 real OHLC candles for every timeframe.
+                        int limit=220;
                         List<Candle> loaded=fetchBars(frame,limit);
                         if(!loaded.isEmpty()) synchronized(this) { bars.put(frame,loaded); }
                     } catch(Exception ex) {
