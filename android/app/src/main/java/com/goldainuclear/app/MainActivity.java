@@ -53,9 +53,9 @@ public class MainActivity extends Activity {
         b.setOnClickListener(v->setTimeframe(tf));
     }
     private TimeZone brokerTimeZone(long seconds){
-        Date moment=new Date(seconds*1000L);
-        boolean usSummer=TimeZone.getTimeZone("America/New_York").inDaylightTime(moment);
-        return TimeZone.getTimeZone(usSummer?"GMT+03:00":"GMT+02:00");
+        // JustMarkets server clock follows Eastern European seasonal time:
+        // EET (UTC+2) in winter and EEST (UTC+3) in summer.
+        return TimeZone.getTimeZone("Europe/Athens");
     }
     private String localTime(long seconds){
         SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.getDefault());
@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
         chart.setMinimumHeight(dp(360));
         chart.setContentDescription("مخطط شموع الذهب XAUUSD");
         chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(430)));
-        section(chartScreen,"مواعيد التداول والتوقيت","يعرض التطبيق أوقات الإشارات وفق توقيت خادم JustMarkets (GMT+2 شتاءً وGMT+3 صيفاً وفق تغيير التوقيت الأمريكي). جدول XAUUSD المنشور حالياً: الاثنين 01:01–23:58، ومن الثلاثاء إلى الجمعة 01:00–23:58، والسبت والأحد مغلقان. توجد استراحة يومية بعد 23:58 حتى الافتتاح التالي. قد تتغير المواعيد في العطلات؛ راجع مواصفات الرمز داخل MT5. مصدر السعر والشموع Biquote إرشادي وليس اتصالاً بحساب JustMarkets.");
+        section(chartScreen,"مواعيد التداول والتوقيت","يعرض التطبيق أوقات الإشارات وفق توقيت خادم JustMarkets (GMT+2 شتاءً وGMT+3 صيفاً وفق التوقيت الصيفي الأوروبي). جدول XAUUSD المنشور حالياً: الاثنين 01:01–23:58، ومن الثلاثاء إلى الجمعة 01:00–23:58، والسبت والأحد مغلقان. توجد استراحة يومية بعد 23:58 حتى الافتتاح التالي. قد تتغير المواعيد في العطلات؛ راجع مواصفات الرمز داخل MT5. مصدر السعر والشموع Biquote إرشادي وليس اتصالاً بحساب JustMarkets.");
         chartScroll.addView(chartScreen);
 
         ScrollView signalsScroll=new ScrollView(this);
