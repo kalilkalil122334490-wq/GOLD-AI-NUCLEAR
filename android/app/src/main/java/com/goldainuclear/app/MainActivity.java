@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.view.ViewGroup;
+import android.view.Gravity;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -34,6 +35,8 @@ public class MainActivity extends Activity {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(0xFF17212B);
+        view.setTextDirection(android.view.View.TEXT_DIRECTION_FIRST_STRONG_RTL);
+        view.setGravity(Gravity.RIGHT);
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         view.setPadding(dp(12), dp(9), dp(12), dp(9));
         // Force text to the available screen width so long descriptions wrap on phones.
