@@ -80,7 +80,6 @@ final class XausSpotFeed {
 
     void setTimeframe(String selectedTimeframe) {
         timeframe = selectedTimeframe;
-        publishStored();
     }
 
     List<Candle> getCandles(String selectedTimeframe) {
