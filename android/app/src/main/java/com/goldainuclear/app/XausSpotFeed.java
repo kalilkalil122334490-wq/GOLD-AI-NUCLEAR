@@ -68,6 +68,7 @@ final class XausSpotFeed {
     private String timeframe = "M1";
     private boolean running = false;
     private boolean requestInFlight = false;
+    private boolean historyLoaded = false;
     private int failures = 0;
 
     XausSpotFeed(Context context) { store = new Store(context.getApplicationContext()); }
@@ -102,6 +103,10 @@ final class XausSpotFeed {
             Snapshot snapshot = null;
             String error = null;
             try {
+                if (!historyLoaded) {
+                    try { importIntradayHistory(); } catch (Exception ignored) { /* live quote remains usable */ }
+                    historyLoaded = true;
+                }
                 JSONObject json = getJson(ENDPOINT);
                 JSONObject state = json.optJSONObject("data_state");
                 if (state == null || !"fresh".equalsIgnoreCase(state.optString("status")))
@@ -148,6 +153,30 @@ final class XausSpotFeed {
         Candle last = candles.get(candles.size() - 1);
         callback.onUpdate(new Snapshot(last.close, last.timestamp, candles),
             "عرض آخر عينة محفوظة؛ بانتظار تأكيد السعر الحي");
+    }
+
+    private void importIntradayHistory() throws Exception {
+        JSONObject json=getJson("https://xaus.com/api/v1/intraday?symbol=xau&hours=48");
+        JSONObject state=json.optJSONObject("data_state");
+        if(state==null || !"fresh".equalsIgnoreCase(state.optString("status")) ||
+            state.optDouble("age_seconds",999999)>600) return;
+        org.json.JSONArray points=json.optJSONArray("points");
+        if(points==null || points.length()<100) return;
+        List<long[]> times=new ArrayList<>();
+        List<Double> prices=new ArrayList<>();
+        long previous=0, now=System.currentTimeMillis()/1000L;
+        for(int i=0;i<points.length();i++) {
+            JSONObject point=points.optJSONObject(i);
+            if(point==null) continue;
+            long ts=point.optLong("t",0);
+            double price=point.optDouble("p",Double.NaN);
+            if(ts<=previous || ts>now || !finite(price) || price<=0) continue;
+            previous=ts; times.add(new long[]{ts}); prices.add(price);
+        }
+        if(times.size()<100) return;
+        long latest=times.get(times.size()-1)[0];
+        if(now-latest>900) return;
+        store.addBatch(times,prices);
     }
 
     private static JSONObject getJson(String address) throws Exception {
@@ -215,6 +244,22 @@ final class XausSpotFeed {
             db.insertWithOnConflict("samples", null, values, SQLiteDatabase.CONFLICT_REPLACE);
             db.delete("samples", "ts < ?", new String[]{String.valueOf(ts - 40L * 86400L)});
         }
+        synchronized void addBatch(List<long[]> times,List<Double> prices) {
+            cache.clear();
+            SQLiteDatabase db=getWritableDatabase();
+            db.beginTransaction();
+            try {
+                for(int i=0;i<times.size();i++) {
+                    android.content.ContentValues values=new android.content.ContentValues();
+                    values.put("ts",times.get(i)[0]); values.put("price",prices.get(i));
+                    db.insertWithOnConflict("samples",null,values,SQLiteDatabase.CONFLICT_REPLACE);
+                }
+                long newest=times.get(times.size()-1)[0];
+                db.delete("samples","ts < ?",new String[]{String.valueOf(newest-40L*86400L)});
+                db.setTransactionSuccessful();
+            } finally { db.endTransaction(); }
+        }
+
 
         synchronized List<Candle> aggregate(String tf) {
             List<Candle> cached=cache.get(tf);
