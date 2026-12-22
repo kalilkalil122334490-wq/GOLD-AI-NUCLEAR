@@ -17,7 +17,7 @@ final class MarketSnapshot {
     }
 
     static MarketSnapshot from(List<BiquoteClient.Bar> bars) {
-        if (bars == null || bars.size() < 60) return null;
+        if (bars == null || bars.size() < BiquoteClient.MIN_CANDLES) return null;
         int n = bars.size();
         double support = Double.POSITIVE_INFINITY, resistance = Double.NEGATIVE_INFINITY;
         for (int i = Math.max(0, n - 30); i < n; i++) {
@@ -56,7 +56,7 @@ final class MarketSnapshot {
         }
         if (losses == 0) return gains == 0 ? 50 : 100;
         double rs = (gains / period) / (losses / period);
-        return 100.0 - 100.0 / (1.0 + rs);
+        return 100.0 - (100.0 / (1.0 + rs));
     }
 
     String display() {
