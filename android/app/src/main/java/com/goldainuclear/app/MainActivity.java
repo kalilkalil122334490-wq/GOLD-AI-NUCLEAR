@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private volatile boolean alive = true;
     private String activeSignal = "WAIT";
     private long signalIssuedAt = 0L;
+    private String consensusBaseText = "لم يكتمل فحص الأطر بعد.";
 
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
     private TextView label(String value, int size, boolean bold, int color) {
