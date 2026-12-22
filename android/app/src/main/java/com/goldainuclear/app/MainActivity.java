@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> m15=feed.getCandles("M15");
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(m1,m5,m15,latestPrice,latestQuoteTime);
         signalView.setText("التوصية الحالية: "+r.direction+(r.direction.equals("WAIT")?"":" • قوة "+Math.round(r.confidence*100)+"%"));
-        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمهم: لا يُحتسب عدد الشموع الخام؛ يجب أن تكون 35 شمعة متتالية مكتملة بلا فجوات. الشموع مبنية على عينات XAUS وليست OHLC كاملة من الوسيط.");
+        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمهم: لا يُحتسب عدد الشموع الخام؛ يجب أن تكون 35 شمعة متتالية مكتملة بلا فجوات. الشموع OHLC من Biquote؛ مصدرها ليس حساب JustMarkets ولا تمثل سعر التنفيذ لديه.");
         if(!r.direction.equals("WAIT")){
             signalDetails.setText(r.detail+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                 +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
@@ -84,7 +84,7 @@ public class MainActivity extends Activity {
         LinearLayout app=new LinearLayout(this);app.setOrientation(LinearLayout.VERTICAL);
         app.setBackgroundColor(0xFFFFFFFF);app.setPadding(dp(10),dp(6),dp(10),dp(8));
         app.addView(text("GOLD AI NUCLEAR",23,true));
-        app.addView(text("تحليل الذهب الفوري XAUUSD • مصدر مجاني XAUS",14,true));
+        app.addView(text("تحليل الذهب الفوري XAUUSD • مصدر مجاني Biquote (بيانات MT5)",14,true));
         LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
         Button chartTab=new Button(this);chartTab.setText("الشارت");chartTab.setAllCaps(false);
         Button signalsTab=new Button(this);signalsTab.setText("شاشة التوصيات");signalsTab.setAllCaps(false);
@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
         chart.setMinimumHeight(dp(360));
         chart.setContentDescription("مخطط شموع الذهب XAUUSD");
         chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(430)));
-        section(chartScreen,"ملاحظة مصدر البيانات","XAUS يوفر سعر XAU/USD مجاناً كل نحو 30 ثانية. الشموع هنا تُبنى محلياً من عينات السعر منذ بدء الاستخدام؛ القمم والقيعان هي القيم المرصودة بين العينات وليست OHLC كاملة من الوسيط. المصدر مستقل عن JustMarkets.");
+        section(chartScreen,"ملاحظة مصدر البيانات","مصدر Biquote المجاني يوفر سعر XAUUSD وبيانات شموع OHLC من تغذية MT5. السعر والشارت من المصدر نفسه لتقليل اختلاف السعر. هذه بيانات إرشادية وليست أسعار تنفيذ JustMarkets أو اتصالاً بحساب الوسيط.");
         chartScroll.addView(chartScreen);
 
         ScrollView signalsScroll=new ScrollView(this);
@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
         feed.start(selectedTimeframe,(snapshot,error)->{
             if(snapshot==null){
                 hasLiveQuote=false;
-                feedStatus.setText("تعذر تأكيد سعر الذهب: "+error+" • الشموع الحية غير مؤكدة؛ افحص الاتصال.");
+                feedStatus.setText("تعذر تأكيد سعر الذهب: "+error+" • الشموع الحية غير مؤكدة؛ افحص الاتصال بمصدر Biquote.");
                 priceView.setText("XAU/USD: غير متاح");
                 // Even when the live endpoint fails, keep rendering any previously saved bars.
                 refreshChartFromStore();
@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
             }
             latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
-            feedStatus.setText("مصدر XAUS • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()+" • آخر عينة: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
+            feedStatus.setText("مصدر XAUS • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()+" • آخر تحديث: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
             refreshChartFromStore();updateSignal();
         });
     }
