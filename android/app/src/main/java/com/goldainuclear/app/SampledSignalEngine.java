@@ -42,9 +42,13 @@ final class SampledSignalEngine {
         double risk=Math.max(c.atr*1.5,entry*0.0008);
         if(!finite(entry)||entry<=0||!finite(risk)||risk<=0)
             return waitFor("تعذر حساب مستويات المخاطرة بصورة سليمة.",diagnostic);
+        AnalystCouncil.Result council=AnalystCouncil.review(m1,m5,m15);
+        String councilText=council.summary();
+        if(!council.direction.equals(a.direction>0?"BUY":"SELL"))
+            return waitFor("محرك الأطر متفق، لكن مجلس المحللين لم يصل إلى إجماع 65/100 أو خالف الاتجاه؛ لا دخول.",diagnostic+"\n"+councilText);
         if(a.direction>0)
-            return new Result("BUY","توافق اتجاهي M1 + M5 + M15؛ مستويات إرشادية محسوبة من شموع OHLC المكتملة من Biquote.",diagnostic,score,entry,entry-risk,entry+risk,entry+2*risk);
-        return new Result("SELL","توافق اتجاهي M1 + M5 + M15؛ مستويات إرشادية من ATR لعينات السعر.",diagnostic,score,entry,entry+risk,entry-risk,entry-2*risk);
+            return new Result("BUY","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين. المستويات إرشادية من OHLC.",diagnostic+"\n"+councilText,score,entry,entry-risk,entry+risk,entry+2*risk);
+        return new Result("SELL","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين. المستويات إرشادية من ATR.",diagnostic+"\n"+councilText,score,entry,entry+risk,entry-risk,entry-2*risk);
     }
 
     private static Result waitFor(String reason,String diagnostics) {
