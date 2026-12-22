@@ -21,7 +21,7 @@ final class SampledSignalEngine {
         long now = System.currentTimeMillis()/1000L;
         if (quoteTime <= 0 || now-quoteTime > 120 || quoteTime > now)
             return waitFor("سعر الذهب غير حديث؛ أوقفنا التوصية.");
-        Frame a=frame(m1,60,now), b=frame(m5,300,now), c=frame(m15,900,now);
+        Frame a=frame(m1,60,now,2), b=frame(m5,300,now,1), c=frame(m15,900,now,2);
         if (!a.ready || !b.ready || !c.ready)
             return waitFor("نجمع عينات السعر الحقيقية. نحتاج 35 شمعة مكتملة على M1 وM5 وM15 قبل قرار متعدد الأطر.");
         if (a.direction==0 || b.direction==0 || c.direction==0 || a.direction!=b.direction || b.direction!=c.direction)
@@ -44,7 +44,7 @@ final class SampledSignalEngine {
         boolean ready; int direction; double score, atr;
     }
 
-    private static Frame frame(List<XausSpotFeed.Candle> data, long seconds, long now) {
+    private static Frame frame(List<XausSpotFeed.Candle> data, long seconds, long now, int minSamples) {
         Frame out=new Frame();
         if(data==null || data.size()<35) return out;
         // Exclude the newest forming bucket: signals may only use completed bars.
@@ -55,7 +55,7 @@ final class SampledSignalEngine {
             XausSpotFeed.Candle x=closed.get(i);
             if (!finite(x.open)||!finite(x.high)||!finite(x.low)||!finite(x.close) ||
                 x.low<=0 || x.high<x.low || x.open<x.low || x.open>x.high ||
-                x.close<x.low || x.close>x.high || x.samples<2) return out;
+                x.close<x.low || x.close>x.high || x.samples<minSamples) return out;
             if(i>n-8 && closed.get(i).timestamp-closed.get(i-1).timestamp>seconds*2) return out;
         }
         XausSpotFeed.Candle last=closed.get(n-1);
