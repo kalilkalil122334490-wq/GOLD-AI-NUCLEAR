@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     }
     private void setTimeframe(String tf){
         selectedTimeframe=tf;
-        feedStatus.setText("جارٍ عرض عينات الذهب • "+tf);
+        feedStatus.setText("جارٍ تحديث شموع الذهب • "+tf+" ...");
         feed.setTimeframe(tf);
         refreshChartFromStore();
     }
@@ -143,7 +143,8 @@ public class MainActivity extends Activity {
             }
             latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
-            feedStatus.setText("مصدر Biquote • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()+" • آخر تحديث: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
+            feedStatus.setText("مصدر Biquote • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()
+                +" • "+snapshot.candleStatus+" • آخر تحديث: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
             refreshChartFromStore();updateSignal();
         });
     }
