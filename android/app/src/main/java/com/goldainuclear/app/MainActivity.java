@@ -58,7 +58,7 @@ public class MainActivity extends Activity {
     private void refreshChartFromStore(){
         if(feed==null)return;
         java.util.List<XausSpotFeed.Candle> candles=feed.getCandles(selectedTimeframe);
-        if(chart!=null)chart.setMarketData(candles,hasLiveQuote?latestPrice:Double.NaN);
+        if(chart!=null)chart.setMarketData(candles,hasLiveQuote?latestPrice:Double.NaN,selectedTimeframe);
     }
     private void updateSignal(){
         if(feed==null||signalView==null)return;
@@ -92,6 +92,8 @@ public class MainActivity extends Activity {
         tabs.addView(signalsTab,new LinearLayout.LayoutParams(0,dp(48),1f));app.addView(tabs);
 
         ScrollView chartScroll=new ScrollView(this);
+        chartScroll.setFillViewport(true);
+        chartScroll.setVerticalScrollBarEnabled(true);
         LinearLayout chartScreen=new LinearLayout(this);chartScreen.setOrientation(LinearLayout.VERTICAL);
         chartScreen.setPadding(0,dp(4),0,dp(12));
         priceView=text("XAU/USD: بانتظار أول سعر موثوق…",22,true);chartScreen.addView(priceView);
@@ -102,6 +104,8 @@ public class MainActivity extends Activity {
         LinearLayout row2=new LinearLayout(this);row2.setOrientation(LinearLayout.HORIZONTAL);
         addTimeframe(row2,"H1","H1");addTimeframe(row2,"H4","H4");addTimeframe(row2,"D1","D1");chartScreen.addView(row2);
         chart=new CandlestickChartView(this);
+        chart.setMinimumHeight(dp(360));
+        chart.setContentDescription("مخطط شموع الذهب XAUUSD");
         chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(430)));
         section(chartScreen,"ملاحظة مصدر البيانات","XAUS يوفر سعر XAU/USD مجاناً كل نحو 30 ثانية. الشموع هنا تُبنى محلياً من عينات السعر منذ بدء الاستخدام؛ القمم والقيعان هي القيم المرصودة بين العينات وليست OHLC كاملة من الوسيط. المصدر مستقل عن JustMarkets.");
         chartScroll.addView(chartScreen);
@@ -133,6 +137,8 @@ public class MainActivity extends Activity {
                 hasLiveQuote=false;
                 feedStatus.setText("تعذر تأكيد سعر الذهب: "+error+" • الشموع الحية غير مؤكدة؛ افحص الاتصال.");
                 priceView.setText("XAU/USD: غير متاح");
+                // Even when the live endpoint fails, keep rendering any previously saved bars.
+                refreshChartFromStore();
                 updateSignal();return;
             }
             latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
