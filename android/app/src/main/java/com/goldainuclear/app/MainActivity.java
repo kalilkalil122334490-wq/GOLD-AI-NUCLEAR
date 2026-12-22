@@ -42,7 +42,8 @@ public class MainActivity extends Activity {
             long left = signalExpiresAt - System.currentTimeMillis();
             if (left <= 0L) {
                 signalExpiryView.setText("انتهت صلاحية التوصية • انتظر إشارة جديدة");
-                signalView.setText("التوصية الحالية: WAIT • انتهت صلاحية الإشارة");
+                signalView.setText("محايد • انتهت صلاحية الإشارة");
+                signalView.setTextColor(0xFF64748B);
                 return;
             }
             long seconds = left / 1000L;
@@ -106,8 +107,9 @@ public class MainActivity extends Activity {
             // A temporary feed outage is not a confirmed WAIT signal. Keep the last emitted direction
             // and expiry so reconnecting to the same setup cannot create duplicate history entries.
             uiHandler.removeCallbacks(countdownTask);
-            signalView.setText("التوصية الحالية: WAIT");
-            signalDetails.setText("لا يوجد سعر حي مؤكد حالياً؛ لن نستخدم آخر سعر مخزن لإصدار توصية جديدة.");
+            signalView.setText("التوصية الحالية: انتظار البيانات");
+            signalView.setTextColor(0xFF64748B);
+            signalDetails.setText("لا يوجد سعر حي مؤكد حالياً؛ لا دخول شراء أو بيع حتى عودة السعر والتحقق من الشموع.");
             if(signalExpiryView!=null)signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
             if(analystView!=null) analystView.setText(r.diagnostics+"\nحالة السعر: لا يوجد سعر حي مؤكد؛ لا تصدر توصية اعتماداً على البيانات المخزنة.");
             if(historyView!=null) historyView.setText(loadSignalHistory());
@@ -119,8 +121,9 @@ public class MainActivity extends Activity {
             signalPrefs.edit().putString("last_direction","WAIT").putLong("expires_at",0L).apply();
             uiHandler.removeCallbacks(countdownTask);
             if(signalExpiryView!=null) signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
-            signalView.setText("التوصية الحالية: WAIT");
-            signalDetails.setText(r.detail+"\nلا توجد توصية صالحة حالياً. لن نعرض دخولاً أو وقفاً أو أهدافاً ما لم تكتمل شموع OHLC المطلوبة.");
+            signalView.setText("التوصية الحالية: محايد");
+            signalView.setTextColor(0xFF64748B);
+            signalDetails.setText(r.detail+"\nالإشارة ضعيفة أو متضاربة؛ لا يوجد دخول شراء أو بيع.");
         } else {
             if(!r.direction.equals(lastSignalDirection)){
                 lastSignalDirection=r.direction;
@@ -133,7 +136,8 @@ public class MainActivity extends Activity {
                 signalDetails.setText("انتهت صلاحية إشارة "+r.direction+"؛ لا تستخدم مستوياتها كصفقة حالية. ننتظر إشارة جديدة.");
                 if(signalExpiryView!=null) signalExpiryView.setText("انتهت صلاحية التوصية بعد 15 دقيقة");
             } else {
-                signalView.setText("التوصية الحالية: "+r.direction+" • قوة "+Math.round(r.confidence*100)+"%");
+                signalView.setText("دخول قوي "+(r.direction.equals("BUY")?"شراء":"بيع")+" • "+Math.round(r.confidence*100)+"%");
+                signalView.setTextColor(r.direction.equals("BUY")?0xFF16803C:0xFFCF3030);
                 signalDetails.setText(r.detail+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                     +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
                     +"\nوقت الإصدار: "+localTime(latestQuoteTime)
@@ -232,7 +236,9 @@ public class MainActivity extends Activity {
         LinearLayout signalsScreen=new LinearLayout(this);signalsScreen.setOrientation(LinearLayout.VERTICAL);
         signalsScreen.setPadding(0,dp(4),0,dp(12));
         signalExpiryView=text("الصلاحية: لا توجد توصية نشطة",13,false);signalsScreen.addView(signalExpiryView);
-        signalView=text("التوصية الحالية: WAIT",20,true);signalsScreen.addView(signalView);
+        signalView=text("التوصية الحالية: انتظار البيانات",20,true);
+        signalView.setTextColor(0xFF64748B);
+        signalsScreen.addView(signalView);
         signalDetails=text("نجمع عينات السعر. لا نعرض توصية قبل اكتمال بيانات كافية.",13,false);signalsScreen.addView(signalDetails);
         section(signalsScreen,"شروط التوصية","يُشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات لكل إطار: الدقيقة (M1)، و5 دقائق (M5)، و15 دقيقة (M15)، مع سعر حي حديث وتوافق الاتجاهات الثلاثة. عند نقص البيانات أو تعارض الاتجاه تكون النتيجة WAIT.");
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
