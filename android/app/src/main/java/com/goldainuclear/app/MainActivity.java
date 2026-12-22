@@ -36,6 +36,11 @@ public class MainActivity extends Activity {
         view.setTextColor(0xFF17212B);
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         view.setPadding(dp(12), dp(9), dp(12), dp(9));
+        // Force text to the available screen width so long descriptions wrap on phones.
+        view.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        view.setLineSpacing(dp(2), 1.0f);
+        view.setIncludeFontPadding(true);
         return view;
     }
 
@@ -97,6 +102,7 @@ public class MainActivity extends Activity {
         title.setTextColor(0xFF10243A);
         root.addView(title);
         root.addView(text("XAUUSD SPOT • Independent TradingView chart", 14, true));
+        section(root, "LIVE GOLD PRICE", "The current provider quote is displayed inside the live chart below. A separate verified quote feed is not connected, so this app will not copy or invent a price here.");
         feedStatus = text("Connecting to TradingView spot chart…", 11, false);
         root.addView(feedStatus);
 
@@ -122,8 +128,8 @@ public class MainActivity extends Activity {
         chartWebView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 pageLoaded = true;
-                feedStatus.setText("TradingView • FX_IDC:XAUUSD Spot • " + selectedTimeframe
-                    + " • chart feed status is shown by the provider");
+                feedStatus.setText("CHART CONNECTED • FX_IDC:XAUUSD Spot • " + selectedTimeframe
+                    + " • Quote status and availability are controlled by TradingView.");
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request,
                     android.webkit.WebResourceError error) {
@@ -138,12 +144,18 @@ public class MainActivity extends Activity {
 
         section(root, "CONSENSUS SIGNAL • WAIT", "BUY / SELL are withheld until fresh verified OHLC data reaches the analysis engine. The live chart remains visual-only.");
         section(root, "LIVE RECOMMENDATIONS", "BUY NOW / SELL NOW will include entry, stop, TP1-TP3, confidence, Istanbul issue time and expiry after data validation.");
-        section(root, "PENDING RECOMMENDATIONS", "BUY LIMIT / SELL LIMIT / BUY STOP / SELL STOP will include trigger, invalidation, stop, targets and expiry. Recommendations only; no broker orders.");
+        section(root, "PENDING RECOMMENDATIONS", "BUY LIMIT • SELL LIMIT • BUY STOP • SELL STOP\nEach setup will show its trigger, entry, stop-loss, targets, invalidation and expiry. Recommendations only; no broker orders.");
         root.addView(text("20 SPECIALIST ANALYSTS", 17, true));
         String[] analysts = { "1. Multi-timeframe trend", "2. EMA structure", "3. RSI momentum", "4. MACD momentum", "5. ADX trend strength", "6. ATR volatility", "7. Bollinger compression", "8. Stochastic timing", "9. Williams %R", "10. CCI momentum", "11. Support and resistance", "12. Fibonacci structure", "13. Candlestick patterns", "14. Breakout confirmation", "15. False-breakout / liquidity trap", "16. Supply and demand zones", "17. Market regime", "18. Risk/reward auditor", "19. Economic-news risk", "20. Trade-memory reviewer" };
-        for (String analyst : analysts) section(root, analyst, "WAITING • Needs verified, fresh XAUUSD OHLC data");
+        StringBuilder analystStatus = new StringBuilder();
+        for (String analyst : analysts) {
+            if (analystStatus.length() > 0) analystStatus.append("\\n");
+            analystStatus.append(analyst).append("  —  WAITING");
+        }
+        section(root, "ANALYST STATUS • 20 SPECIALISTS", analystStatus.toString()
+            + "\\nAll specialists remain inactive until fresh, verified XAUUSD OHLC candles are connected.");
         section(root, "ECONOMIC NEWS RADAR", "News feed is not connected yet. USD, Federal Reserve, inflation and employment events need timestamped sources before alerts can be enabled.");
-        section(root, "TRADE MANAGEMENT", "Refresh will re-evaluate open and pending recommendations only after a validated market feed is connected. No prices or trade states are invented.");
+        section(root, "TRADE MANAGEMENT", "Open and pending recommendations will be rechecked only after a validated market feed is connected. No prices or trade states are invented.");
         Button refreshTrades = new Button(this);
         refreshTrades.setText("UPDATE / RECHECK TRADES");
         refreshTrades.setAllCaps(false);
@@ -155,7 +167,7 @@ public class MainActivity extends Activity {
         root.addView(refreshTrades, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         tradeRefreshStatus = text("Trade recheck: waiting for a verified data feed.", 12, false);
         root.addView(tradeRefreshStatus);
-        section(root, "DATA SOURCE", "Symbol: FX_IDC:XAUUSD (spot gold chart). Independent of your broker account. Quotes and availability depend on TradingView data provider; this embedded chart is not an execution price.");
+        section(root, "DATA SOURCE", "Symbol: FX_IDC:XAUUSD (spot gold chart), independent of your JustMarkets account. Quote availability is controlled by TradingView. The embedded chart is not a broker execution price or an OHLC feed for automated analysis.");
 
         scroll.addView(root);
         setContentView(scroll);
