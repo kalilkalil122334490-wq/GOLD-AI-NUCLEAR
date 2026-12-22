@@ -134,7 +134,7 @@ final class CandlestickChartView extends View {
                 paint.setTextSize(dp(14));
                 canvas.drawText("لا توجد شموع محفوظة حالياً", left + 8f, (top + bottom) / 2f - dp(8), paint);
                 paint.setTextSize(dp(11));
-                canvas.drawText("تحقق من اتصال الإنترنت ومصدر XAUS", left + 8f, (top + bottom) / 2f + dp(16), paint);
+                canvas.drawText("تحقق من اتصال الإنترنت ومصدر بيانات الذهب", left + 8f, (top + bottom) / 2f + dp(16), paint);
                 return;
             }
         }
@@ -169,7 +169,7 @@ final class CandlestickChartView extends View {
         float body = Math.max(dp(3), Math.min(dp(10), slot * 0.62f));
         paint.setColor(ink);
         paint.setTextSize(dp(10));
-        canvas.drawText((provisional ? "سعر مباشر • بانتظار تكوّن الشمعة" : "شموع "+timeframe+" • "+count+" شمعة مرصودة"),
+        canvas.drawText((provisional ? "سعر مباشر • بانتظار تكوّن الشمعة" : "شموع "+timeframe+" • "+count+" شمعة OHLC من المصدر"),
             left + 3f, top + dp(12), paint);
         for (int i = 0; i < count; i++) {
             XausSpotFeed.Candle c = drawCandles.get(start + i);
@@ -320,7 +320,7 @@ final class CandlestickChartView extends View {
             for(int i=Math.max(start+1,end-18);i<end;i++) {
                 XausSpotFeed.Candle p=drawCandles.get(i);
                 XausSpotFeed.Candle prev=drawCandles.get(i-1);
-                if(p.samples<4 || prev.samples<4) continue;
+                if(!p.fullOhlc && !prev.fullOhlc && (p.samples<4 || prev.samples<4)) continue;
                 double bodySize=Math.abs(p.close-p.open), r=p.high-p.low;
                 if(r<=0) continue;
                 double upper=p.high-Math.max(p.open,p.close);
