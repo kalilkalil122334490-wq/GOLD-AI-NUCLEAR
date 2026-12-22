@@ -12,7 +12,7 @@ import java.util.List;
 /** Lightweight OHLC renderer; quote marker uses the exact snapshot quote shown above the chart. */
 final class CandlestickChartView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private List<YahooGoldFeed.Candle> candles;
+    private List<XausSpotFeed.Candle> candles;
     private double quotePrice = Double.NaN;
     private final ScaleGestureDetector scaleDetector;
     private float zoom = 1f;
@@ -85,7 +85,7 @@ final class CandlestickChartView extends View {
         return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    void setMarketData(List<YahooGoldFeed.Candle> value, double lastPrice) {
+    void setMarketData(List<XausSpotFeed.Candle> value, double lastPrice) {
         candles = value;
         quotePrice = lastPrice;
         panOffset = 0;
@@ -108,7 +108,7 @@ final class CandlestickChartView extends View {
         if (candles == null || candles.isEmpty()) {
             paint.setColor(ink);
             paint.setTextSize(14f);
-            canvas.drawText("Waiting for verified OHLC candles", left + 8f, (top + bottom) / 2f, paint);
+            canvas.drawText("بانتظار عينات سعر الذهب", left + 8f, (top + bottom) / 2f, paint);
             return;
         }
 
@@ -118,7 +118,7 @@ final class CandlestickChartView extends View {
         count = end - start;
         double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
         for (int i = start; i < end; i++) {
-            YahooGoldFeed.Candle c = candles.get(i);
+            XausSpotFeed.Candle c = candles.get(i);
             min = Math.min(min, c.low);
             max = Math.max(max, c.high);
         }
@@ -141,7 +141,7 @@ final class CandlestickChartView extends View {
         float slot = (right - left) / count;
         float body = Math.max(2f, Math.min(9f, slot * 0.62f));
         for (int i = 0; i < count; i++) {
-            YahooGoldFeed.Candle c = candles.get(start + i);
+            XausSpotFeed.Candle c = candles.get(start + i);
             float x = left + slot * (i + 0.5f);
             float yHigh = bottom - (float)((c.high - low) / range) * (bottom - top);
             float yLow = bottom - (float)((c.low - low) / range) * (bottom - top);
@@ -159,11 +159,11 @@ final class CandlestickChartView extends View {
         if (!Double.isNaN(quotePrice) && quotePrice > 0 && count >= 7) {
             double support = Double.NaN, resistance = Double.NaN;
             for (int i = start + 2; i < end - 2; i++) {
-                YahooGoldFeed.Candle p = candles.get(i);
+                XausSpotFeed.Candle p = candles.get(i);
                 boolean pivotLow = true, pivotHigh = true;
                 for (int j = i - 2; j <= i + 2; j++) {
                     if (j == i) continue;
-                    YahooGoldFeed.Candle q = candles.get(j);
+                    XausSpotFeed.Candle q = candles.get(j);
                     if (q.low <= p.low) pivotLow = false;
                     if (q.high >= p.high) pivotHigh = false;
                 }
@@ -200,7 +200,7 @@ final class CandlestickChartView extends View {
             canvas.drawLine(left, yQuote, right, yQuote, paint);
             paint.setPathEffect(null);
             paint.setTextSize(10f);
-            canvas.drawText(String.format(java.util.Locale.US, "LIVE %.2f", quotePrice),
+            canvas.drawText(String.format(java.util.Locale.US, "SPOT %.2f", quotePrice),
                 left + 4f, Math.max(top + 11f, yQuote - 5f), paint);
         }
     }
