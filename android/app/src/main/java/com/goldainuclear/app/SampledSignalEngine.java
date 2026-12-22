@@ -43,7 +43,7 @@ final class SampledSignalEngine {
         if(!finite(entry)||entry<=0||!finite(risk)||risk<=0)
             return waitFor("تعذر حساب مستويات المخاطرة بصورة سليمة.",diagnostic);
         if(a.direction>0)
-            return new Result("BUY","توافق اتجاهي M1 + M5 + M15؛ مستويات إرشادية من ATR لعينات السعر.",diagnostic,score,entry,entry-risk,entry+risk,entry+2*risk);
+            return new Result("BUY","توافق اتجاهي M1 + M5 + M15؛ مستويات إرشادية محسوبة من شموع OHLC المكتملة من Biquote.",diagnostic,score,entry,entry-risk,entry+risk,entry+2*risk);
         return new Result("SELL","توافق اتجاهي M1 + M5 + M15؛ مستويات إرشادية من ATR لعينات السعر.",diagnostic,score,entry,entry+risk,entry-risk,entry-2*risk);
     }
 
@@ -91,7 +91,7 @@ final class SampledSignalEngine {
         for(int i=0;i<window.size();i++) closes[i]=window.get(i).close;
         double fast=ema(closes,9),slow=ema(closes,21),rsi=rsi(closes,14),atr=atr(window,14);
         if(!finite(fast)||!finite(slow)||!finite(rsi)||!finite(atr)||atr<=0) {
-            out.reason="تعذر حساب المؤشرات من العينات المتاحة";
+            out.reason="تعذر حساب المؤشرات من شموع OHLC المكتملة";
             return out;
         }
         double longScore=0,shortScore=0;
@@ -115,7 +115,7 @@ final class SampledSignalEngine {
     private static boolean validCandle(XausSpotFeed.Candle x,int minSamples) {
         return x!=null && finite(x.open)&&finite(x.high)&&finite(x.low)&&finite(x.close)&&
             x.low>0&&x.high>=x.low&&x.open>=x.low&&x.open<=x.high&&
-            x.close>=x.low&&x.close<=x.high&&(x.fullOhlc||x.samples>=minSamples);
+            x.close>=x.low&&x.close<=x.high&&x.fullOhlc;
     }
     private static double ema(double[] x,int p) {
         if(x.length<p)return Double.NaN;
