@@ -14,6 +14,7 @@ final class CandlestickChartView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private List<XausSpotFeed.Candle> candles;
     private double quotePrice = Double.NaN;
+    private String timeframe = "M1";
     private final ScaleGestureDetector scaleDetector;
     private float zoom = 1f;
     private float lastTouchX;
@@ -86,11 +87,21 @@ final class CandlestickChartView extends View {
     }
 
     void setMarketData(List<XausSpotFeed.Candle> value, double lastPrice) {
+        setMarketData(value, lastPrice, timeframe);
+    }
+
+    void setMarketData(List<XausSpotFeed.Candle> value, double lastPrice, String selectedTimeframe) {
         candles = value;
         quotePrice = lastPrice;
+        timeframe = selectedTimeframe == null ? "M1" : selectedTimeframe;
         panOffset = 0;
         clampPan();
-        invalidate();
+        postInvalidateOnAnimation();
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        postInvalidateOnAnimation();
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -106,10 +117,16 @@ final class CandlestickChartView extends View {
             canvas.drawLine(left, y, right, y, paint);
         }
         if (candles == null || candles.isEmpty()) {
-            paint.setColor(ink);
-            paint.setTextSize(14f);
-            canvas.drawText("بانتظار عينات سعر الذهب", left + 8f, (top + bottom) / 2f, paint);
-            return;
+            if (!Double.isNaN(quotePrice) && quotePrice > 0) {
+                // Honest provisional live-price candle: a single quote is not historical OHLC.
+                candles = java.util.Collections.singletonList(
+                    new XausSpotFeed.Candle(System.currentTimeMillis()/1000L, quotePrice, quotePrice, quotePrice, quotePrice, 1));
+            } else {
+                paint.setColor(ink);
+                paint.setTextSize(14f);
+                canvas.drawText("بانتظار اتصال XAUS ووصول أول سعر موثوق", left + 8f, (top + bottom) / 2f, paint);
+                return;
+            }
         }
 
         int count = Math.min(visibleCount(), candles.size());
@@ -139,7 +156,10 @@ final class CandlestickChartView extends View {
         }
 
         float slot = (right - left) / count;
-        float body = Math.max(2f, Math.min(9f, slot * 0.62f));
+        float body = Math.max(dp(3), Math.min(dp(10), slot * 0.62f));
+        paint.setColor(ink);
+        paint.setTextSize(dp(10));
+        canvas.drawText("شموع "+timeframe+" • آخر سعر مرصود", left + 3f, top + dp(12), paint);
         for (int i = 0; i < count; i++) {
             XausSpotFeed.Candle c = candles.get(start + i);
             float x = left + slot * (i + 0.5f);
@@ -149,10 +169,20 @@ final class CandlestickChartView extends View {
             float yClose = bottom - (float)((c.close - low) / range) * (bottom - top);
             paint.setColor(c.close >= c.open ? up : down);
             paint.setStrokeWidth(1.3f);
-            canvas.drawLine(x, yHigh, x, yLow, paint);
+            if (Math.abs(yHigh-yLow) < dp(2)) {
+                canvas.drawLine(x, yHigh-dp(1), x, yLow+dp(1), paint);
+            } else {
+                canvas.drawLine(x, yHigh, x, yLow, paint);
+            }
             float y1 = Math.min(yOpen, yClose), y2 = Math.max(yOpen, yClose);
-            if (y2 - y1 < 1.5f) y2 = y1 + 1.5f;
-            canvas.drawRect(new RectF(x - body / 2f, y1, x + body / 2f, y2), paint);
+            if (y2 - y1 < dp(3)) {
+                float mid=(y1+y2)/2f;
+                paint.setStrokeWidth(Math.max(dp(2),body));
+                canvas.drawLine(x,mid,x,mid,paint);
+                paint.setStrokeWidth(1.3f);
+            } else {
+                canvas.drawRect(new RectF(x - body / 2f, y1, x + body / 2f, y2), paint);
+            }
         }
 
         // Mark the nearest confirmed local swing support/resistance from visible OHLC only.
