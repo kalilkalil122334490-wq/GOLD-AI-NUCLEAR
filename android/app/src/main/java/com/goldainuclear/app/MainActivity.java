@@ -1,5 +1,15 @@
 package com.goldainuclear.app;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Typeface;
@@ -20,6 +30,25 @@ public class MainActivity extends Activity {
     private XausSpotFeed feed;
     private CandlestickChartView chart;
     private TextView priceView, feedStatus, signalView, signalDetails, analystView;
+    private TextView tradeRefreshStatus, signalExpiryView, historyView;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private static final String NOTIFICATION_CHANNEL = "gold_signals";
+    private String lastSignalDirection = "WAIT";
+    private long signalExpiresAt = 0L;
+    private final Runnable countdownTask = new Runnable() {
+        @Override public void run() {
+            if (signalExpiryView == null || signalExpiresAt == 0L) return;
+            long left = signalExpiresAt - System.currentTimeMillis();
+            if (left <= 0L) {
+                signalExpiryView.setText("انتهت صلاحية التوصية • انتظر إشارة جديدة");
+                signalView.setText("التوصية الحالية: WAIT • انتهت صلاحية الإشارة");
+                return;
+            }
+            long seconds = left / 1000L;
+            signalExpiryView.setText("الصلاحية المتبقية: " + String.format(Locale.US, "%02d:%02d", seconds / 60L, seconds % 60L) + " • مدة الإشارة 15 دقيقة");
+            uiHandler.postDelayed(this, 1000L);
+        }
+    };
     private TextView tradeRefreshStatus;
     private String selectedTimeframe="M15";
     private double latestPrice=Double.NaN;
@@ -73,15 +102,71 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> m5=feed.getCandles("M5");
         java.util.List<XausSpotFeed.Candle> m15=feed.getCandles("M15");
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(m1,m5,m15,latestPrice,latestQuoteTime);
-        signalView.setText("التوصية الحالية: "+r.direction+(r.direction.equals("WAIT")?"":" • قوة "+Math.round(r.confidence*100)+"%"));
-        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمهم: لا يُحتسب عدد الشموع الخام؛ يجب أن تكون 35 شمعة متتالية مكتملة بلا فجوات. الشموع OHLC من Biquote؛ مصدرها ليس حساب JustMarkets ولا تمثل سعر التنفيذ لديه.");
-        if(!r.direction.equals("WAIT")){
-            signalDetails.setText(r.detail+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
-                +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
-                +"\nوقت الإصدار: "+localTime(latestQuoteTime)
-                +"\nتنبيه: هذه مستويات إرشادية محسوبة من شموع OHLC المكتملة لدى Biquote، وليست أسعار تنفيذ أو شموع حساب JustMarkets.");
-        }else signalDetails.setText(r.detail+"\nلا توجد توصية صالحة حالياً. لن نعرض دخولاً أو وقفاً أو أهدافاً ما لم تكتمل شموع OHLC المطلوبة.");
+        boolean actionable=!r.direction.equals("WAIT");
+        if(!actionable){
+            lastSignalDirection="WAIT"; signalExpiresAt=0L; uiHandler.removeCallbacks(countdownTask);
+            if(signalExpiryView!=null) signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
+            signalView.setText("التوصية الحالية: WAIT");
+            signalDetails.setText(r.detail+"\\nلا توجد توصية صالحة حالياً. لن نعرض دخولاً أو وقفاً أو أهدافاً ما لم تكتمل شموع OHLC المطلوبة.");
+        } else {
+            if(!r.direction.equals(lastSignalDirection)){
+                lastSignalDirection=r.direction;
+                signalExpiresAt=System.currentTimeMillis()+15L*60L*1000L;
+                saveSignalHistory(r); postSignalNotification(r);
+            }
+            if(System.currentTimeMillis()>=signalExpiresAt){
+                signalView.setText("التوصية الحالية: WAIT • انتهت صلاحية الإشارة");
+                signalDetails.setText("انتهت صلاحية إشارة "+r.direction+"؛ لا تستخدم مستوياتها كصفقة حالية. ننتظر إشارة جديدة.");
+                if(signalExpiryView!=null) signalExpiryView.setText("انتهت صلاحية التوصية بعد 15 دقيقة");
+            } else {
+                signalView.setText("التوصية الحالية: "+r.direction+" • قوة "+Math.round(r.confidence*100)+"%");
+                signalDetails.setText(r.detail+"\\nالدخول الإرشادي: "+fmt(r.entry)+"\\nوقف الخسارة: "+fmt(r.stop)
+                    +"\\nالهدف الأول: "+fmt(r.target1)+"\\nالهدف الثاني: "+fmt(r.target2)
+                    +"\\nوقت الإصدار: "+localTime(latestQuoteTime)
+                    +"\\nتنبيه: مستويات إرشادية من Biquote وليست أسعار تنفيذ لدى JustMarkets.");
+                uiHandler.removeCallbacks(countdownTask); uiHandler.post(countdownTask);
+            }
+        }
+        if(analystView!=null) analystView.setText(r.diagnostics+"\\n"+r.detail+"\\nمهم: يلزم 35 شمعة مكتملة متتالية بلا فجوات لكل إطار. Biquote مصدر استرشادي وليس حساب JustMarkets.");
+        if(historyView!=null) historyView.setText(loadSignalHistory());
     }
+
+    private void createNotificationChannel(){
+        if(Build.VERSION.SDK_INT>=26){
+            NotificationChannel channel=new NotificationChannel(NOTIFICATION_CHANNEL,"تنبيهات توصيات الذهب",NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("إشعارات عند ظهور إشارة BUY أو SELL جديدة في GOLD AI NUCLEAR");
+            NotificationManager manager=getSystemService(NotificationManager.class);
+            if(manager!=null) manager.createNotificationChannel(channel);
+        }
+    }
+    private void postSignalNotification(SampledSignalEngine.Result r){
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
+        NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+        if(manager==null)return;
+        Intent intent=new Intent(this,MainActivity.class);
+        PendingIntent pending=PendingIntent.getActivity(this,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
+        Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,NOTIFICATION_CHANNEL):new Notification.Builder(this);
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("GOLD AI NUCLEAR • "+r.direction)
+            .setContentText("دخول "+fmt(r.entry)+" • وقف "+fmt(r.stop)+" • صلاحية 15 دقيقة")
+            .setStyle(new Notification.BigTextStyle().bigText(r.detail+" • دخول "+fmt(r.entry)+" • وقف "+fmt(r.stop)+" • الأهداف "+fmt(r.target1)+" / "+fmt(r.target2)))
+            .setContentIntent(pending).setAutoCancel(true);
+        if(Build.VERSION.SDK_INT<26)builder.setPriority(Notification.PRIORITY_HIGH);
+        manager.notify(2107,builder.build());
+    }
+    private void saveSignalHistory(SampledSignalEngine.Result r){
+        android.content.SharedPreferences prefs=getSharedPreferences("gold_signal_history",MODE_PRIVATE);
+        String old=prefs.getString("items","");
+        String entry=localTime(latestQuoteTime)+" | "+r.direction+" | دخول "+fmt(r.entry)+" | وقف "+fmt(r.stop)+" | أهداف "+fmt(r.target1)+"/"+fmt(r.target2);
+        String updated=entry+(old.isEmpty()?"":"\\n"+old);
+        String[] lines=updated.split("\\n"); StringBuilder kept=new StringBuilder();
+        for(int i=0;i<Math.min(20,lines.length);i++){if(i>0)kept.append('\\n');kept.append(lines[i]);}
+        prefs.edit().putString("items",kept.toString()).apply();
+    }
+    private String loadSignalHistory(){
+        String items=getSharedPreferences("gold_signal_history",MODE_PRIVATE).getString("items","");
+        return items.isEmpty()?"لا يوجد سجل إشارات محفوظ بعد.":"سجل الإشارات المحفوظة (ليست صفقات منفذة):\\n"+items;
+    }
+
     private String fmt(double v){return String.format(Locale.US,"%.2f",v);}
     private String marketSession(long seconds){
         Calendar cal=Calendar.getInstance(brokerTimeZone(seconds),Locale.US);
@@ -129,6 +214,7 @@ public class MainActivity extends Activity {
         ScrollView signalsScroll=new ScrollView(this);
         LinearLayout signalsScreen=new LinearLayout(this);signalsScreen.setOrientation(LinearLayout.VERTICAL);
         signalsScreen.setPadding(0,dp(4),0,dp(12));
+        signalExpiryView=text("الصلاحية: لا توجد توصية نشطة",13,false);signalsScreen.addView(signalExpiryView);
         signalView=text("التوصية الحالية: WAIT",20,true);signalsScreen.addView(signalView);
         signalDetails=text("نجمع عينات السعر. لا نعرض توصية قبل اكتمال بيانات كافية.",13,false);signalsScreen.addView(signalDetails);
         section(signalsScreen,"شروط التوصية","يُشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات لكل من M1 وM5 وM15، وحداثة السعر، وتوافق اتجاه الأطر الثلاثة. عند التعارض تكون النتيجة WAIT.");
@@ -139,6 +225,7 @@ public class MainActivity extends Activity {
         Button refresh=new Button(this);refresh.setText("تحديث / إعادة فحص التوصيات");refresh.setAllCaps(false);
         refresh.setOnClickListener(v->{updateSignal();tradeRefreshStatus.setText("تمت إعادة فحص الحالة من آخر شموع OHLC محفوظة فقط؛ لم تُنشأ صفقة جديدة.");});
         signalsScreen.addView(refresh,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(50)));
+        historyView=text(loadSignalHistory(),12,false);signalsScreen.addView(historyView);
         tradeRefreshStatus=text("لا توجد توصيات نشطة بعد.",12,false);signalsScreen.addView(tradeRefreshStatus);
         signalsScroll.addView(signalsScreen);
 
@@ -148,6 +235,9 @@ public class MainActivity extends Activity {
         app.addView(signalsScroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
         signalsScroll.setVisibility(ScrollView.GONE);setContentView(app);
 
+        createNotificationChannel();
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},2107);
         feed.start(selectedTimeframe,(snapshot,error)->{
             if(snapshot==null){
                 hasLiveQuote=false;
@@ -166,5 +256,5 @@ public class MainActivity extends Activity {
         });
     }
 
-    @Override protected void onDestroy(){if(feed!=null)feed.stop();super.onDestroy();}
+    @Override protected void onDestroy(){uiHandler.removeCallbacks(countdownTask);if(feed!=null)feed.stop();super.onDestroy();}
 }
