@@ -233,6 +233,47 @@ final class CandlestickChartView extends View {
                 }
             }
 
+            // Fibonacci retracement levels from the latest confirmed visible swing.
+            int lastPivotLow=-1, lastPivotHigh=-1;
+            for(int i=start+2;i<end-2;i++) {
+                XausSpotFeed.Candle p=candles.get(i);
+                boolean pl=true, ph=true;
+                for(int j=i-2;j<=i+2;j++) if(j!=i) {
+                    XausSpotFeed.Candle q=candles.get(j);
+                    if(q.low<=p.low) pl=false;
+                    if(q.high>=p.high) ph=false;
+                }
+                if(pl) lastPivotLow=i;
+                if(ph) lastPivotHigh=i;
+            }
+            double swingLow=Double.NaN, swingHigh=Double.NaN;
+            if(lastPivotLow>=start && lastPivotHigh>lastPivotLow) {
+                swingLow=candles.get(lastPivotLow).low;
+                swingHigh=candles.get(lastPivotHigh).high;
+            } else if(lastPivotHigh>=start && lastPivotLow>lastPivotHigh) {
+                swingHigh=candles.get(lastPivotHigh).high;
+                swingLow=candles.get(lastPivotLow).low;
+            }
+            if(!Double.isNaN(swingLow)&&!Double.isNaN(swingHigh)&&swingHigh>swingLow) {
+                double swing=swingHigh-swingLow;
+                double[] levels={0.382,0.500,0.618};
+                paint.setColor(0xFF9A7B35);
+                paint.setStrokeWidth(1f);
+                paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{2f,4f},0));
+                paint.setTextSize(9f);
+                for(double level:levels) {
+                    double fibPrice=lastPivotLow<lastPivotHigh
+                        ? swingHigh-swing*level : swingLow+swing*level;
+                    float y=bottom-(float)((fibPrice-low)/range)*(bottom-top);
+                    if(y>=top && y<=bottom) {
+                        canvas.drawLine(left,y,right,y,paint);
+                        canvas.drawText(String.format(java.util.Locale.US,"F %.1f%% %.2f",level*100,fibPrice),
+                            left+4f,Math.max(top+9f,Math.min(bottom-2f,y-3f)),paint);
+                    }
+                }
+                paint.setPathEffect(null);
+            }
+
             // Pattern labels are only shown when enough quote samples formed each bar.
             for(int i=Math.max(start+1,end-18);i<end;i++) {
                 XausSpotFeed.Candle p=candles.get(i);
