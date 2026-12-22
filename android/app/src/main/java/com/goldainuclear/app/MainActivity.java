@@ -1,10 +1,15 @@
 package com.goldainuclear.app;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -13,16 +18,24 @@ import android.widget.TextView;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
+    private static final String CHANNEL_ID = "gold_signals";
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 41;
+    private static final long SIGNAL_VALIDITY_MS = 60L * 60L * 1000L;
+
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
-    private TextView price, status, source, spread, frameLabel, analysis;
+    private final ScheduledExecutorService analysisWorker = Executors.newSingleThreadScheduledExecutor();
+    private TextView price, status, source, spread, frameLabel, analysis, recommendation, consensus;
     private CandleChartView chart;
-    private String selectedFrame = "M1";
+    private volatile String selectedFrame = "M1";
     private volatile boolean alive = true;
+    private String activeSignal = "WAIT";
+    private long signalIssuedAt = 0L;
 
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
     private TextView label(String value, int size, boolean bold, int color) {
@@ -35,6 +48,9 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF101C2B);
         getWindow().setNavigationBarColor(0xFF101C2B);
+        createNotificationChannel();
+        requestNotificationPermissionIfNeeded();
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(14), dp(12), dp(14), dp(12));
         root.setBackgroundColor(0xFF0B1420);
@@ -49,23 +65,34 @@ public class MainActivity extends Activity {
         LinearLayout frames = new LinearLayout(this); frames.setOrientation(LinearLayout.HORIZONTAL);
         for (String frame : BiquoteClient.FRAMES) {
             Button b = new Button(this); b.setText(frame); b.setTextSize(11);
-            b.setOnClickListener(v -> { selectedFrame = frame; frameLabel.setText("TIMEFRAME • " + frame); worker.execute(this::refreshCandles); });
+            b.setOnClickListener(v -> {
+                selectedFrame = frame;
+                frameLabel.setText("TIMEFRAME • " + frame);
+                worker.execute(this::refreshCandles);
+            });
             frames.addView(b);
         }
         scroller.addView(frames); root.addView(scroller);
         frameLabel = label("TIMEFRAME • M1", 13, true, 0xFFFFFFFF); root.addView(frameLabel);
         chart = new CandleChartView(this);
         root.addView(chart, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(260)));
-        root.addView(label("التحليل الفني المباشر • الإطار المختار", 16, true, 0xFFFFFFFF));
+        root.addView(label("التحليل الفني للإطار المختار", 16, true, 0xFFFFFFFF));
         analysis = label("بانتظار شموع صالحة للتحليل…", 13, false, 0xFFB8C4D0);
         root.addView(analysis);
-        root.addView(label("التوصيات والصفقات المعلقة: WAIT حتى اكتمال توافق الأطر السبعة والتحقق من البيانات.", 13, true, 0xFFFFD166));
-        root.addView(label("التوصيات المعلقة تنبيهات تحليلية فقط؛ لا ترسل أوامر إلى JustMarkets.", 11, false, 0xFF9AA9B8));
-        root.addView(label("السعر مرجعي وقد يختلف عن سعر تنفيذ JustMarkets.", 11, false, 0xFF9AA9B8));
+
+        root.addView(label("التوصية متعددة الأطر", 18, true, 0xFFFFFFFF));
+        recommendation = label("WAIT • بانتظار اكتمال بيانات الأطر السبعة", 18, true, 0xFFFFD166);
+        root.addView(recommendation);
+        consensus = label("لم يكتمل فحص الأطر بعد.", 13, false, 0xFFB8C4D0);
+        root.addView(consensus);
+        root.addView(label("صلاحية الإشارة 60 دقيقة تقديرياً عند صدورها، مع وقت تركيا والعدّاد. لا توجد توصية عند نقص البيانات أو تعارضها.", 12, false, 0xFF9AA9B8));
+        root.addView(label("التوصيات تنبيهات تحليلية فقط؛ لا ترسل أوامر إلى JustMarkets. السعر مرجعي وقد يختلف عن سعر التنفيذ.", 11, false, 0xFF9AA9B8));
         ScrollView scroll = new ScrollView(this); scroll.addView(root); setContentView(scroll);
 
         worker.scheduleAtFixedRate(this::refreshQuote, 0, 5, TimeUnit.SECONDS);
         worker.scheduleAtFixedRate(this::refreshCandles, 0, 20, TimeUnit.SECONDS);
+        worker.scheduleAtFixedRate(() -> runOnUiThread(this::updateSignalCard), 0, 1, TimeUnit.MINUTES);
+        analysisWorker.scheduleAtFixedRate(this::refreshConsensus, 15, 5, TimeUnit.MINUTES);
     }
 
     private void refreshQuote() {
@@ -97,11 +124,90 @@ public class MainActivity extends Activity {
                 }
             });
         } catch (Exception e) {
-            runOnUiThread(() -> { if (alive && frame.equals(selectedFrame)) status.setText("CANDLE FEED ERROR • " + e.getMessage()); });
+            runOnUiThread(() -> {
+                if (alive && frame.equals(selectedFrame))
+                    analysis.setText("تعذر تحديث " + frame + ": " + e.getMessage());
+            });
         }
     }
 
+    private void refreshConsensus() {
+        MultiTimeframeAnalysis.Result result = MultiTimeframeAnalysis.analyze();
+        runOnUiThread(() -> {
+            if (!alive) return;
+            consensus.setText(result.display() + "\\n" + result.reason);
+            if (!result.direction.equals(activeSignal)) {
+                activeSignal = result.direction;
+                if (activeSignal.equals("BUY") || activeSignal.equals("SELL")) {
+                    signalIssuedAt = System.currentTimeMillis();
+                    postSignalNotification(activeSignal, result.reason);
+                } else {
+                    signalIssuedAt = 0L;
+                }
+            }
+            recommendation.setText(result.direction + " • " + result.reason);
+            recommendation.setTextColor("BUY".equals(result.direction) ? 0xFF28C89A :
+                    "SELL".equals(result.direction) ? 0xFFFF6577 : 0xFFFFD166);
+            updateSignalCard();
+        });
+    }
+
+    private void updateSignalCard() {
+        if (recommendation == null) return;
+        if (!activeSignal.equals("BUY") && !activeSignal.equals("SELL")) return;
+        long remaining = signalIssuedAt + SIGNAL_VALIDITY_MS - System.currentTimeMillis();
+        if (remaining <= 0) {
+            activeSignal = "WAIT";
+            signalIssuedAt = 0L;
+            recommendation.setText("WAIT • انتهت صلاحية الإشارة");
+            recommendation.setTextColor(0xFFFFD166);
+            return;
+        }
+        SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
+        fmt.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));
+        long seconds = remaining / 1000L;
+        String countdown = String.format(Locale.US, "%02d:%02d:%02d",
+                seconds / 3600L, (seconds % 3600L) / 60L, seconds % 60L);
+        consensus.setText(consensus.getText() + "\\nوقت الإشارة (تركيا): " +
+                fmt.format(new Date(signalIssuedAt)) + " • المتبقي: " + countdown);
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+                    "Gold trading signals", NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription("تنبيهات تغير توصيات XAUUSD");
+            NotificationManager manager = (NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+            manager.createNotificationChannel(channel);
+        }
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    NOTIFICATION_PERMISSION_REQUEST);
+        }
+    }
+
+    private void postSignalNotification(String direction, String reason) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
+        Notification notification = builder
+                .setSmallIcon(android.R.drawable.stat_notify_more)
+                .setContentTitle("GOLD AI NUCLEAR • XAUUSD " + direction)
+                .setContentText(reason + " • صلاحية تقديرية 60 دقيقة")
+                .setAutoCancel(true)
+                .setWhen(System.currentTimeMillis())
+                .build();
+        NotificationManager manager = (NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+        manager.notify(701, notification);
+    }
+
     @Override protected void onDestroy() {
-        alive = false; worker.shutdownNow(); super.onDestroy();
+        alive = false; worker.shutdownNow(); analysisWorker.shutdownNow();
+        super.onDestroy();
     }
 }
