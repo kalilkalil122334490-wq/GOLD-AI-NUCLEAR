@@ -32,7 +32,9 @@ public class MainActivity extends Activity {
     private XausSpotFeed feed;
     private CandlestickChartView chart;
     private TextView priceView, feedStatus, signalView, signalDetails, analystView;
-    private TextView tradeRefreshStatus, signalExpiryView, historyView;
+    private TextView tradeRefreshStatus, signalExpiryView, historyView, newsView;
+    private GoldNewsFeed.Snapshot latestNews;
+    private final Runnable newsRefreshTask = new Runnable() { @Override public void run() { GoldNewsFeed.fetch(snapshot -> { latestNews=snapshot; if(newsView!=null) newsView.setText(snapshot.text); }); uiHandler.postDelayed(this, 15L*60L*1000L); } };
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private static final String NOTIFICATION_CHANNEL = "gold_signals";
     private String lastSignalDirection = "WAIT";
@@ -146,7 +148,7 @@ public class MainActivity extends Activity {
             } else {
                 signalView.setText("دخول قوي "+(r.direction.equals("BUY")?"شراء":"بيع")+" • "+Math.round(r.confidence*100)+"%");
                 signalView.setTextColor(r.direction.equals("BUY")?0xFF16803C:0xFFCF3030);
-                signalDetails.setText(r.detail+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
+                signalDetails.setText(r.detail+newsWarning(r.direction)+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                     +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
                     +"\nوقت الإصدار: "+localTime(latestQuoteTime)
                     +"\nتنبيه: مستويات إرشادية من Biquote وليست أسعار تنفيذ لدى JustMarkets.");
@@ -157,7 +159,7 @@ public class MainActivity extends Activity {
         if(historyView!=null) historyView.setText(loadSignalHistory());
     }
 
-    private void createNotificationChannel(){
+    private String newsWarning(String direction){\n        if(latestNews==null)return "\\nالأخبار: بانتظار تحديث المصادر؛ لم تُستخدم لتأكيد هذه الإشارة.";\n        boolean conflict=(direction.equals("BUY")&&latestNews.bias<0)||(direction.equals("SELL")&&latestNews.bias>0);\n        return conflict?"\\nتحذير: الميل الإخباري المتاح يعاكس اتجاه الإشارة؛ تحقق من الخبر الأصلي قبل أي قرار.":"\\n"+latestNews.confirmation();\n    }\n\n    private void createNotificationChannel(){
         if(Build.VERSION.SDK_INT>=26){
             NotificationChannel channel=new NotificationChannel(NOTIFICATION_CHANNEL,"تنبيهات توصيات الذهب",NotificationManager.IMPORTANCE_HIGH);
             channel.setDescription("إشعارات عند ظهور إشارة BUY أو SELL جديدة في GOLD AI NUCLEAR");
@@ -352,7 +354,7 @@ public class MainActivity extends Activity {
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
         section(signalsScreen,"التوصيات المعلقة","لن ننشئ BUY LIMIT أو SELL LIMIT أو BUY STOP أو SELL STOP قبل تفعيل سجل بيانات موثوق وآلية صلاحية ومتابعة. لا توجد أوامر حقيقية على JustMarkets.");
-        section(signalsScreen,"الأخبار الاقتصادية","مصدر أخبار موثوق غير مربوط حالياً؛ لا نعرض أخباراً أو تنبيهات مخمّنة.");
+        newsView=text("جارٍ جلب عناوين الأخبار الاقتصادية المجانية…",13,false);\n        section(signalsScreen,"تأكيد الأخبار الاقتصادية","عناوين RSS من Kitco وFederal Reserve وBLS. تحليل الميل بالكلمات مفتاحي وتقريبي، وليس قراءة خبرية عميقة أو توصية مستقلة.");\n        signalsScreen.addView(newsView);
         Button refresh=new Button(this);refresh.setText("تحديث / إعادة فحص التوصيات");refresh.setAllCaps(false);
         refresh.setOnClickListener(v->{updateSignal();tradeRefreshStatus.setText("تمت إعادة فحص الحالة من آخر شموع OHLC محفوظة فقط؛ لم تُنشأ صفقة جديدة.");});
         signalsScreen.addView(refresh,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(50)));
@@ -366,7 +368,7 @@ public class MainActivity extends Activity {
         app.addView(signalsScroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
         signalsScroll.setVisibility(ScrollView.GONE);setContentView(app);
 
-        createNotificationChannel();
+        createNotificationChannel();\n        uiHandler.post(newsRefreshTask);
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},2107);
         feed.start(selectedTimeframe,(snapshot,error)->{
@@ -387,5 +389,5 @@ public class MainActivity extends Activity {
         });
     }
 
-    @Override protected void onDestroy(){uiHandler.removeCallbacks(countdownTask);if(feed!=null)feed.stop();super.onDestroy();}
+    @Override protected void onDestroy(){uiHandler.removeCallbacks(countdownTask);uiHandler.removeCallbacks(newsRefreshTask);if(feed!=null)feed.stop();super.onDestroy();}
 }
