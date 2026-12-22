@@ -28,6 +28,7 @@ final class CandlestickChartView extends View {
     CandlestickChartView(Context context) {
         super(context);
         setBackgroundColor(0xFFFFFFFF);
+        setWillNotDraw(false);
         scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector detector) {
                 zoom = Math.max(0.5f, Math.min(4f, zoom * detector.getScaleFactor()));
@@ -91,11 +92,15 @@ final class CandlestickChartView extends View {
     }
 
     void setMarketData(List<XausSpotFeed.Candle> value, double lastPrice, String selectedTimeframe) {
-        candles = value;
+        // Take a defensive copy: feed/database refreshes must never mutate a list
+        // while Canvas is drawing it.
+        candles = value == null ? java.util.Collections.emptyList()
+            : new java.util.ArrayList<>(value);
         quotePrice = lastPrice;
         timeframe = selectedTimeframe == null ? "M1" : selectedTimeframe;
         panOffset = 0;
         clampPan();
+        requestLayout();
         postInvalidateOnAnimation();
     }
 
@@ -116,20 +121,25 @@ final class CandlestickChartView extends View {
             float y = top + (bottom - top) * i / 4f;
             canvas.drawLine(left, y, right, y, paint);
         }
-        if (candles == null || candles.isEmpty()) {
+        List<XausSpotFeed.Candle> drawCandles = candles;
+        boolean provisional = drawCandles == null || drawCandles.isEmpty();
+        if (provisional) {
             if (!Double.isNaN(quotePrice) && quotePrice > 0) {
-                // Honest provisional live-price candle: a single quote is not historical OHLC.
-                candles = java.util.Collections.singletonList(
-                    new XausSpotFeed.Candle(System.currentTimeMillis()/1000L, quotePrice, quotePrice, quotePrice, quotePrice, 1));
+                // Display a clearly labelled single quote marker until enough samples form bars.
+                drawCandles = java.util.Collections.singletonList(
+                    new XausSpotFeed.Candle(System.currentTimeMillis()/1000L,
+                        quotePrice, quotePrice, quotePrice, quotePrice, 1));
             } else {
                 paint.setColor(ink);
-                paint.setTextSize(14f);
-                canvas.drawText("بانتظار اتصال XAUS ووصول أول سعر موثوق", left + 8f, (top + bottom) / 2f, paint);
+                paint.setTextSize(dp(14));
+                canvas.drawText("لا توجد شموع محفوظة حالياً", left + 8f, (top + bottom) / 2f - dp(8), paint);
+                paint.setTextSize(dp(11));
+                canvas.drawText("تحقق من اتصال الإنترنت ومصدر XAUS", left + 8f, (top + bottom) / 2f + dp(16), paint);
                 return;
             }
         }
 
-        int count = Math.min(visibleCount(), candles.size());
+        int count = Math.min(visibleCount(), drawCandles.size());
         int end = Math.max(count, candles.size() - panOffset);
         int start = Math.max(0, end - count);
         count = end - start;
@@ -159,7 +169,8 @@ final class CandlestickChartView extends View {
         float body = Math.max(dp(3), Math.min(dp(10), slot * 0.62f));
         paint.setColor(ink);
         paint.setTextSize(dp(10));
-        canvas.drawText("شموع "+timeframe+" • آخر سعر مرصود", left + 3f, top + dp(12), paint);
+        canvas.drawText((provisional ? "سعر مباشر • بانتظار تكوّن الشمعة" : "شموع "+timeframe+" • "+count+" شمعة مرصودة"),
+            left + 3f, top + dp(12), paint);
         for (int i = 0; i < count; i++) {
             XausSpotFeed.Candle c = candles.get(start + i);
             float x = left + slot * (i + 0.5f);
