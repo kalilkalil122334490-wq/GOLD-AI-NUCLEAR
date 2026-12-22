@@ -180,6 +180,8 @@ public class MainActivity extends Activity {
         manager.notify(2107,builder.build());
     }
     private String chartFingerprint(){
+        // Match recurring candle structure, not candle timestamps or absolute gold price.
+        // Each candle is represented by normalized body and wick proportions.
         StringBuilder key=new StringBuilder();
         for(String tf:new String[]{"M1","M5","M15"}){
             java.util.List<XausSpotFeed.Candle> bars=feed.getCandles(tf);
@@ -189,11 +191,14 @@ public class MainActivity extends Activity {
             key.append(tf).append(':');
             for(int i=start;i<end;i++){
                 XausSpotFeed.Candle c=bars.get(i);
-                key.append(c.timestamp).append('@')
-                   .append(Math.round(c.open*100)).append(',')
-                   .append(Math.round(c.high*100)).append(',')
-                   .append(Math.round(c.low*100)).append(',')
-                   .append(Math.round(c.close*100)).append(';');
+                double range=c.high-c.low;
+                if(!Double.isFinite(range)||range<=0)return "INSUFFICIENT";
+                double body=(c.close-c.open)/range;
+                double upper=(c.high-Math.max(c.open,c.close))/range;
+                double lower=(Math.min(c.open,c.close)-c.low)/range;
+                key.append(Math.round(body*5)).append(',')
+                   .append(Math.round(upper*5)).append(',')
+                   .append(Math.round(lower*5)).append(';');
             }
         }
         return Integer.toHexString(key.toString().hashCode())+":"+key.length();
