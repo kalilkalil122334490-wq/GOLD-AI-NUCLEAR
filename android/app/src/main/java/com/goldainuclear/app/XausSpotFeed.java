@@ -103,7 +103,7 @@ final class XausSpotFeed {
                     throw new IllegalStateException("XAUS spot feed is stale or unavailable");
                 if (state.optDouble("age_seconds", 999999) > 120)
                     throw new IllegalStateException("XAUS spot quote is older than 120 seconds");
-                if (json.optBoolean("stale", true))
+                if (json.optBoolean("stale", false))
                     throw new IllegalStateException("XAUS returned a stale cached price");
                 double price = json.optDouble("spot_usd_oz", Double.NaN);
                 if (!finite(price) || price <= 0)
