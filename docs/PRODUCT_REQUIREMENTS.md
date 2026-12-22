@@ -103,3 +103,16 @@ The Android app must include a full-screen, dedicated XAUUSD live chart (not a s
 - Show explicit loading, no-data, stale-data, disconnected and market-closed states. Never draw fabricated candles or silently fall back to demo data.
 - The chart must remain readable on small Android screens and support portrait and landscape layouts.
 - Add automated tests for candle aggregation/update, timeframe boundaries, drawing anchors, support/resistance zones, trendline confirmation, reconnect/gap handling and stale-feed display.
+
+
+## 13. Signal issue time, local timezone and expiry countdown
+
+Every BUY, SELL or WATCH recommendation must display:
+- Exact signal issue date and time in the user's configured local timezone; default to Europe/Istanbul (Türkiye), with the timezone label visible.
+- Hours and minutes clearly, plus seconds where useful for audit logs. Store the canonical event timestamp in UTC and render it locally.
+- The timeframe and expected validity duration in minutes, based on the strategy and timeframe. This duration is an estimate, not a guarantee or a promise that price will reach a target.
+- A live countdown to the estimated expiry time, calculated from the signal's absolute expiry timestamp. The countdown must not reset on app refresh or device restart.
+- At expiry, visibly mark the signal EXPIRED and re-evaluate it using fresh market data; never continue showing an expired setup as active.
+- If market data is stale, the device clock is unreliable, or the expiry cannot be calculated safely, show the limitation and do not display a misleading countdown.
+- If the setup is invalidated before expiry (for example, price crosses its invalidation level), immediately mark it INVALIDATED and stop presenting it as active.
+- Keep the issue time, expiry time, timezone, validity estimate, invalidation time and status transition in the audit/journal record.
