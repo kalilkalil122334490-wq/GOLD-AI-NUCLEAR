@@ -79,8 +79,8 @@ public class MainActivity extends Activity {
             signalDetails.setText(r.detail+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                 +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
                 +"\nوقت الإصدار: "+localTime(latestQuoteTime)
-                +"\nتنبيه: هذه مستويات مبنية على عينات سعر مرصودة وليست شموع وسيط كاملة.");
-        }else signalDetails.setText(r.detail+"\nلا توجد توصية صالحة حالياً.");
+                +"\nتنبيه: هذه مستويات إرشادية محسوبة من شموع OHLC المكتملة لدى Biquote، وليست أسعار تنفيذ أو شموع حساب JustMarkets.");
+        }else signalDetails.setText(r.detail+"\nلا توجد توصية صالحة حالياً. لن نعرض دخولاً أو وقفاً أو أهدافاً ما لم تكتمل شموع OHLC المطلوبة.");
     }
     private String fmt(double v){return String.format(Locale.US,"%.2f",v);}
     private String marketSession(long seconds){
@@ -131,13 +131,13 @@ public class MainActivity extends Activity {
         signalsScreen.setPadding(0,dp(4),0,dp(12));
         signalView=text("التوصية الحالية: WAIT",20,true);signalsScreen.addView(signalView);
         signalDetails=text("نجمع عينات السعر. لا نعرض توصية قبل اكتمال بيانات كافية.",13,false);signalsScreen.addView(signalDetails);
-        section(signalsScreen,"شروط التوصية","يُشترط توفر 35 شمعة مرصودة على الأقل لكل من M1 وM5 وM15، وحداثة السعر، وتوافق اتجاه الأطر الثلاثة. عند التعارض تكون النتيجة WAIT.");
+        section(signalsScreen,"شروط التوصية","يُشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات لكل من M1 وM5 وM15، وحداثة السعر، وتوافق اتجاه الأطر الثلاثة. عند التعارض تكون النتيجة WAIT.");
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
         section(signalsScreen,"التوصيات المعلقة","لن ننشئ BUY LIMIT أو SELL LIMIT أو BUY STOP أو SELL STOP قبل تفعيل سجل بيانات موثوق وآلية صلاحية ومتابعة. لا توجد أوامر حقيقية على JustMarkets.");
         section(signalsScreen,"الأخبار الاقتصادية","مصدر أخبار موثوق غير مربوط حالياً؛ لا نعرض أخباراً أو تنبيهات مخمّنة.");
         Button refresh=new Button(this);refresh.setText("تحديث / إعادة فحص التوصيات");refresh.setAllCaps(false);
-        refresh.setOnClickListener(v->{updateSignal();tradeRefreshStatus.setText("تمت إعادة حساب الحالة من آخر عينات محفوظة فقط؛ لم تُنشأ صفقة جديدة.");});
+        refresh.setOnClickListener(v->{updateSignal();tradeRefreshStatus.setText("تمت إعادة فحص الحالة من آخر شموع OHLC محفوظة فقط؛ لم تُنشأ صفقة جديدة.");});
         signalsScreen.addView(refresh,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(50)));
         tradeRefreshStatus=text("لا توجد توصيات نشطة بعد.",12,false);signalsScreen.addView(tradeRefreshStatus);
         signalsScroll.addView(signalsScreen);
