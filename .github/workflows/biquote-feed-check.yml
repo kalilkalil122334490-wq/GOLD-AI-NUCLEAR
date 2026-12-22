@@ -7,6 +7,7 @@ on:
       - "engine/biquote.py"
       - "engine/market_data.py"
       - "scripts/check_biquote_feed.py"
+      - "tests/test_biquote.py"
       - ".github/workflows/biquote-feed-check.yml"
   workflow_dispatch:
 
