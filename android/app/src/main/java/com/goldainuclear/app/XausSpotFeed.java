@@ -69,6 +69,7 @@ final class XausSpotFeed {
     private boolean running = false;
     private boolean requestInFlight = false;
     private boolean historyLoaded = false;
+    private long lastHistoryAttempt = 0;
     private int failures = 0;
 
     XausSpotFeed(Context context) { store = new Store(context.getApplicationContext()); }
@@ -103,9 +104,10 @@ final class XausSpotFeed {
             Snapshot snapshot = null;
             String error = null;
             try {
-                if (!historyLoaded) {
-                    try { importIntradayHistory(); } catch (Exception ignored) { /* live quote remains usable */ }
-                    historyLoaded = true;
+                long nowSeconds=System.currentTimeMillis()/1000L;
+                if (!historyLoaded && nowSeconds-lastHistoryAttempt>=300) {
+                    lastHistoryAttempt=nowSeconds;
+                    try { historyLoaded=importIntradayHistory(); } catch (Exception ignored) { /* live quote remains usable */ }
                 }
                 JSONObject json = getJson(ENDPOINT);
                 JSONObject state = json.optJSONObject("data_state");
@@ -155,13 +157,13 @@ final class XausSpotFeed {
             "عرض آخر عينة محفوظة؛ بانتظار تأكيد السعر الحي");
     }
 
-    private void importIntradayHistory() throws Exception {
+    private boolean importIntradayHistory() throws Exception {
         JSONObject json=getJson("https://xaus.com/api/v1/intraday?symbol=xau&hours=48");
         JSONObject state=json.optJSONObject("data_state");
         if(state==null || !"fresh".equalsIgnoreCase(state.optString("status")) ||
-            state.optDouble("age_seconds",999999)>600) return;
+            state.optDouble("age_seconds",999999)>600) return false;
         org.json.JSONArray points=json.optJSONArray("points");
-        if(points==null || points.length()<100) return;
+        if(points==null || points.length()<100) return false;
         List<long[]> times=new ArrayList<>();
         List<Double> prices=new ArrayList<>();
         long previous=0, now=System.currentTimeMillis()/1000L;
@@ -173,10 +175,11 @@ final class XausSpotFeed {
             if(ts<=previous || ts>now || !finite(price) || price<=0) continue;
             previous=ts; times.add(new long[]{ts}); prices.add(price);
         }
-        if(times.size()<100) return;
+        if(times.size()<100) return false;
         long latest=times.get(times.size()-1)[0];
-        if(now-latest>900) return;
+        if(now-latest>900) return false;
         store.addBatch(times,prices);
+        return true;
     }
 
     private static JSONObject getJson(String address) throws Exception {
