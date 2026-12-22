@@ -13,6 +13,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.Calendar;
 
 /** Android XAUUSD spot dashboard. Uses free Biquote MT5-derived indicative quotes and OHLC, not broker execution data. */
 public class MainActivity extends Activity {
@@ -53,7 +54,7 @@ public class MainActivity extends Activity {
     }
     private String localTime(long seconds){
         SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.getDefault());
-        f.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));return f.format(new Date(seconds*1000L))+" بتوقيت تركيا";
+        f.setTimeZone(TimeZone.getTimeZone("GMT+02:00"));return f.format(new Date(seconds*1000L))+" • توقيت خادم التداول GMT+2";
     }
     private void refreshChartFromStore(){
         if(feed==null)return;
@@ -76,6 +77,15 @@ public class MainActivity extends Activity {
         }else signalDetails.setText(r.detail+"\nلا توجد توصية صالحة حالياً.");
     }
     private String fmt(double v){return String.format(Locale.US,"%.2f",v);}
+    private String marketSession(long seconds){
+        Calendar cal=Calendar.getInstance(TimeZone.getTimeZone("GMT+02:00"),Locale.US);
+        cal.setTimeInMillis(seconds*1000L);
+        int day=cal.get(Calendar.DAY_OF_WEEK), minute=cal.get(Calendar.HOUR_OF_DAY)*60+cal.get(Calendar.MINUTE);
+        if(day==Calendar.SATURDAY || day==Calendar.SUNDAY) return "السوق مغلق حسب جدول XAUUSD";
+        int open=(day==Calendar.MONDAY?61:60), close=23*60+58;
+        if(minute<open || minute>=close) return "السوق مغلق / استراحة يومية حسب جدول XAUUSD";
+        return "جلسة التداول مفتوحة حسب جدول XAUUSD";
+    }
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -107,7 +117,7 @@ public class MainActivity extends Activity {
         chart.setMinimumHeight(dp(360));
         chart.setContentDescription("مخطط شموع الذهب XAUUSD");
         chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(430)));
-        section(chartScreen,"ملاحظة مصدر البيانات","مصدر Biquote المجاني يوفر سعر XAUUSD وبيانات شموع OHLC من تغذية MT5. السعر والشارت من المصدر نفسه لتقليل اختلاف السعر. هذه بيانات إرشادية وليست أسعار تنفيذ JustMarkets أو اتصالاً بحساب الوسيط.");
+        section(chartScreen,"مواعيد التداول والتوقيت","يعرض التطبيق أوقات الإشارات وفق توقيت خادم JustMarkets GMT+2. جدول XAUUSD المنشور: الاثنين 01:01–23:58، ومن الثلاثاء إلى الجمعة 01:00–23:58، والسبت والأحد مغلقان. توجد استراحة يومية بعد 23:58 حتى الافتتاح التالي. قد تتغير المواعيد في العطلات؛ راجع مواصفات الرمز داخل MT5. مصدر السعر والشموع Biquote إرشادي وليس اتصالاً بحساب JustMarkets.");
         chartScroll.addView(chartScreen);
 
         ScrollView signalsScroll=new ScrollView(this);
@@ -144,7 +154,8 @@ public class MainActivity extends Activity {
             latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
             feedStatus.setText("مصدر Biquote • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()
-                +" • "+snapshot.candleStatus+" • آخر تحديث: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
+                +" • "+snapshot.candleStatus+" • "+marketSession(latestQuoteTime)
+                +" • آخر تحديث: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
             refreshChartFromStore();updateSignal();
         });
     }
