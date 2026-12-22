@@ -64,6 +64,8 @@ def propose_pending_signals(
     recent = list(candles[-20:])
     recent_high = max(c.high for c in recent[:-1])
     recent_low = min(c.low for c in recent[:-1])
+    retest_high = max(c.high for c in candles[-6:-1])
+    retest_low = min(c.low for c in candles[-6:-1])
     buffer = max(volatility * 0.10, reference_price * 0.00005)
     issued = now_timestamp
     expires = issued + validity_seconds
@@ -88,10 +90,10 @@ def propose_pending_signals(
 
     if direction == "BUY":
         add("BUY_STOP", recent_high + buffer, "اختراق أعلى نطاق آخر 19 شمعة؛ ينتظر تأكيد السعر.")
-        add("BUY_LIMIT", recent_low + volatility * 0.15, "إعادة اختبار منطقة دعم قريبة؛ لا يتفعل قبل وصول السعر.")
+        add("BUY_LIMIT", retest_low + volatility * 0.15, "إعادة اختبار منطقة دعم قريبة؛ لا يتفعل قبل وصول السعر.")
     else:
         add("SELL_STOP", recent_low - buffer, "كسر أسفل نطاق آخر 19 شمعة؛ ينتظر تأكيد السعر.")
-        add("SELL_LIMIT", recent_high - volatility * 0.15, "إعادة اختبار منطقة مقاومة قريبة؛ لا يتفعل قبل وصول السعر.")
+        add("SELL_LIMIT", retest_high - volatility * 0.15, "إعادة اختبار منطقة مقاومة قريبة؛ لا يتفعل قبل وصول السعر.")
     return tuple(candidates)
 
 
