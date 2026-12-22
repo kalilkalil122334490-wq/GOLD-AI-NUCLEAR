@@ -376,7 +376,8 @@ public class MainActivity extends Activity {
         app.addView(signalsScroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
         signalsScroll.setVisibility(ScrollView.GONE);setContentView(app);
 
-        createNotificationChannel();\n        uiHandler.post(newsRefreshTask);
+        createNotificationChannel();
+        uiHandler.post(newsRefreshTask);
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},2107);
         feed.start(selectedTimeframe,(snapshot,error)->{
