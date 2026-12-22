@@ -43,9 +43,9 @@ final class SampledSignalEngine {
         if(!finite(entry)||entry<=0||!finite(risk)||risk<=0)
             return waitFor("تعذر حساب مستويات المخاطرة بصورة سليمة.",diagnostic);
         AnalystCouncil.Result council=AnalystCouncil.review(m1,m5,m15);
-        String councilText=council.summary();
+        String councilText=council.report;
         if(!council.direction.equals(a.direction>0?"BUY":"SELL"))
-            return waitFor("محرك الأطر متفق، لكن مجلس المحللين لم يصل إلى إجماع 65/100 أو خالف الاتجاه؛ لا دخول.",diagnostic+"\n"+councilText);
+            return waitFor("محرك الأطر متفق، لكن مجلس المحللين لم يصل إلى إجماع 65/100 واتفاق 7 تخصصات من 10 وتوافق M1/M5/M15؛ لا دخول.",diagnostic+"\n"+councilText);
         if(a.direction>0)
             return new Result("BUY","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين. المستويات إرشادية من OHLC.",diagnostic+"\n"+councilText,score,entry,entry-risk,entry+risk,entry+2*risk);
         return new Result("SELL","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين. المستويات إرشادية من ATR.",diagnostic+"\n"+councilText,score,entry,entry+risk,entry-risk,entry-2*risk);
