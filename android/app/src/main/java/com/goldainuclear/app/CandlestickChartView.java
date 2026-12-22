@@ -5,6 +5,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.View;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import java.util.List;
 
 /** Lightweight OHLC renderer; quote marker uses the exact snapshot quote shown above the chart. */
@@ -12,6 +14,11 @@ final class CandlestickChartView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private List<YahooGoldFeed.Candle> candles;
     private double quotePrice = Double.NaN;
+    private final ScaleGestureDetector scaleDetector;
+    private float zoom = 1f;
+    private float lastTouchX;
+    private int panOffset = 0;
+    private boolean dragging = false;
     private final int up = 0xFF15966A;
     private final int down = 0xFFE05252;
     private final int grid = 0xFFE7EDF2;
@@ -20,11 +27,69 @@ final class CandlestickChartView extends View {
     CandlestickChartView(Context context) {
         super(context);
         setBackgroundColor(0xFFFFFFFF);
+        scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(ScaleGestureDetector detector) {
+                zoom = Math.max(0.5f, Math.min(4f, zoom * detector.getScaleFactor()));
+                clampPan();
+                invalidate();
+                return true;
+            }
+        });
+        setFocusable(true);
+    }
+
+    private int visibleCount() {
+        return Math.max(20, Math.min(90, Math.round(90f / zoom)));
+    }
+
+    private void clampPan() {
+        int size = candles == null ? 0 : candles.size();
+        panOffset = Math.max(0, Math.min(Math.max(0, size - visibleCount()), panOffset));
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        scaleDetector.onTouchEvent(event);
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                lastTouchX = event.getX();
+                dragging = true;
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (dragging && !scaleDetector.isInProgress() && candles != null && candles.size() > 1) {
+                    float dx = event.getX() - lastTouchX;
+                    float plotWidth = Math.max(1f, getWidth() - dp(82));
+                    int step = Math.round(Math.abs(dx) / (plotWidth / visibleCount()));
+                    if (step > 0) {
+                        panOffset += dx > 0 ? step : -step;
+                        clampPan();
+                        lastTouchX = event.getX();
+                        invalidate();
+                    }
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                dragging = false;
+                performClick();
+                return true;
+        }
+        return true;
+    }
+
+    @Override public boolean performClick() {
+        super.performClick();
+        return true;
+    }
+
+    private int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     void setMarketData(List<YahooGoldFeed.Candle> value, double lastPrice) {
         candles = value;
         quotePrice = lastPrice;
+        panOffset = 0;
+        clampPan();
         invalidate();
     }
 
@@ -47,15 +112,17 @@ final class CandlestickChartView extends View {
             return;
         }
 
-        int start = Math.max(0, candles.size() - 90);
-        int count = candles.size() - start;
+        int count = Math.min(visibleCount(), candles.size());
+        int end = Math.max(count, candles.size() - panOffset);
+        int start = Math.max(0, end - count);
+        count = end - start;
         double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
         for (int i = start; i < candles.size(); i++) {
             YahooGoldFeed.Candle c = candles.get(i);
             min = Math.min(min, c.low);
             max = Math.max(max, c.high);
         }
-        if (!Double.isNaN(quotePrice) && quotePrice > 0) {
+        if (panOffset == 0 && !Double.isNaN(quotePrice) && quotePrice > 0) {
             min = Math.min(min, quotePrice);
             max = Math.max(max, quotePrice);
         }
@@ -125,7 +192,7 @@ final class CandlestickChartView extends View {
             paint.setPathEffect(null);
         }
 
-        if (!Double.isNaN(quotePrice) && quotePrice > 0) {
+        if (panOffset == 0 && !Double.isNaN(quotePrice) && quotePrice > 0) {
             float yQuote = bottom - (float)((quotePrice - low) / range) * (bottom - top);
             paint.setColor(0xFF2475C7);
             paint.setStrokeWidth(1.5f);
