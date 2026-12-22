@@ -6,6 +6,7 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android-emulator-smoke.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
