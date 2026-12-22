@@ -190,6 +190,71 @@ final class CandlestickChartView extends View {
                     left + 4f, Math.min(bottom - 3f, y - 3f), paint);
             }
             paint.setPathEffect(null);
+
+            // Confirmed swing trendlines: each pivot has two bars on its right.
+            int lowA=-1, lowB=-1, highA=-1, highB=-1;
+            for (int i=start+2;i<end-2;i++) {
+                XausSpotFeed.Candle p=candles.get(i);
+                boolean pl=true, ph=true;
+                for(int j=i-2;j<=i+2;j++) if(j!=i) {
+                    XausSpotFeed.Candle q=candles.get(j);
+                    if(q.low<=p.low) pl=false;
+                    if(q.high>=p.high) ph=false;
+                }
+                if(pl){lowA=lowB;lowB=i;}
+                if(ph){highA=highB;highB=i;}
+            }
+            paint.setPathEffect(null);
+            paint.setStrokeWidth(2f);
+            if(lowA>=start && lowB>lowA) {
+                XausSpotFeed.Candle a=candles.get(lowA), b=candles.get(lowB);
+                if(b.low>a.low) {
+                    float x1=left+slot*(lowA-start+0.5f), x2=left+slot*(lowB-start+0.5f);
+                    float y1=bottom-(float)((a.low-low)/range)*(bottom-top);
+                    float y2=bottom-(float)((b.low-low)/range)*(bottom-top);
+                    float slope=(y2-y1)/Math.max(1f,x2-x1);
+                    paint.setColor(0xFF2475C7);
+                    canvas.drawLine(x1,y1,right,y2+slope*(right-x2),paint);
+                    paint.setTextSize(10f);
+                    canvas.drawText("اتجاه صاعد",Math.min(right-62,x2+4),Math.max(top+12,y2-5),paint);
+                }
+            }
+            if(highA>=start && highB>highA) {
+                XausSpotFeed.Candle a=candles.get(highA), b=candles.get(highB);
+                if(b.high<a.high) {
+                    float x1=left+slot*(highA-start+0.5f), x2=left+slot*(highB-start+0.5f);
+                    float y1=bottom-(float)((a.high-low)/range)*(bottom-top);
+                    float y2=bottom-(float)((b.high-low)/range)*(bottom-top);
+                    float slope=(y2-y1)/Math.max(1f,x2-x1);
+                    paint.setColor(0xFFB06A22);
+                    canvas.drawLine(x1,y1,right,y2+slope*(right-x2),paint);
+                    paint.setTextSize(10f);
+                    canvas.drawText("اتجاه هابط",Math.min(right-62,x2+4),Math.max(top+12,y2-5),paint);
+                }
+            }
+
+            // Pattern labels are only shown when enough quote samples formed each bar.
+            for(int i=Math.max(start+1,end-18);i<end;i++) {
+                XausSpotFeed.Candle p=candles.get(i);
+                XausSpotFeed.Candle prev=candles.get(i-1);
+                if(p.samples<4 || prev.samples<4) continue;
+                double bodySize=Math.abs(p.close-p.open), r=p.high-p.low;
+                if(r<=0) continue;
+                double upper=p.high-Math.max(p.open,p.close);
+                double lower=Math.min(p.open,p.close)-p.low;
+                String pattern=null; int color=ink;
+                if(bodySize<=r*0.10){pattern="دوجي";color=0xFF7B61A8;}
+                else if(lower>=bodySize*2.0 && upper<=bodySize){pattern="مطرقة";color=up;}
+                else if(upper>=bodySize*2.0 && lower<=bodySize){pattern="شهاب";color=down;}
+                else if(prev.close<prev.open && p.close>p.open && p.open<=prev.close && p.close>=prev.open){pattern="ابتلاع صاعد";color=up;}
+                else if(prev.close>prev.open && p.close<p.open && p.open>=prev.close && p.close<=prev.open){pattern="ابتلاع هابط";color=down;}
+                if(pattern!=null) {
+                    float x=left+slot*(i-start+0.5f);
+                    float y=bottom-(float)((p.high-low)/range)*(bottom-top)-dp(5);
+                    paint.setColor(color);paint.setTextSize(9f);
+                    canvas.drawText(pattern,Math.max(left,Math.min(right-52,x-18)),Math.max(top+10,y),paint);
+                }
+            }
         }
 
         if (panOffset == 0 && !Double.isNaN(quotePrice) && quotePrice > 0) {
