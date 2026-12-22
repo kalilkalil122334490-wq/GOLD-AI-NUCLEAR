@@ -17,7 +17,7 @@ final class MarketSnapshot {
     }
 
     static MarketSnapshot from(List<BiquoteClient.Bar> bars) {
-        if (bars == null || bars.size() < 35) return null;
+        if (bars == null || bars.size() < 60) return null;
         int n = bars.size();
         double support = Double.POSITIVE_INFINITY, resistance = Double.NEGATIVE_INFINITY;
         for (int i = Math.max(0, n - 30); i < n; i++) {
@@ -61,7 +61,7 @@ final class MarketSnapshot {
 
     String display() {
         return String.format(Locale.US,
-                "اتجاه %s  •  EMA20 %.2f / EMA50 %.2f\nRSI14 %.1f  •  دعم %.2f  •  مقاومة %.2f\n%s  •  %d شمعة",
+                "اتجاه %s  •  EMA20 %.2f / EMA50 %.2f\\nRSI14 %.1f  •  دعم %.2f  •  مقاومة %.2f\\n%s  •  %d شمعة",
                 trend, ema20, ema50, rsi14, support, resistance, pattern, candles);
     }
 }
