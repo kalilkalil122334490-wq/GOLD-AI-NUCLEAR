@@ -1,46 +1,36 @@
 # GOLD AI NUCLEAR
 
-Android-focused XAUUSD market research and decision-support application.
+Android XAU/USD reference-price monitor and conservative multi-timeframe analysis prototype.
 
-The app does not connect to a brokerage account and does not place orders. It is intended to display a live reference chart and, once a verified candle feed is integrated, produce evidence-based BUY / SELL / WAIT analysis.
+The app does not connect to JustMarkets, does not receive broker bid/ask or spread, and never places orders.
 
-## Current Android implementation
+## Free data path
 
-- Native Android launcher application.
-- Internet permission for the embedded chart.
-- TradingView chart embedded in a WebView using the OANDA:XAUUSD reference symbol.
-- Chart timezone set to Europe/Istanbul.
-- Chart timeframe selector is provided by the embedded chart, including 1m, 5m, 15m, 30m, 1h, 4h and 1D where supported by the data provider.
-- WebView error handling and Activity lifecycle cleanup.
-- Clear WAIT state while the analysis engine has no verified live OHLC feed.
+- Primary quote: XAUS public /api/v1/spot?compact=1 endpoint; no API key or account required.
+- Polling cadence: approximately 30 seconds, matching the provider's stated spot refresh cadence.
+- Quote validation: data_state.status must be fresh, age must be at most 120 seconds, stale flag must not be true, and the provider quote timestamp must be recent and not in the future.
+- Observations are stored locally in SQLite on the Android device.
+- M1, M5, M15, M30, H1, H4 and D1 bars are aggregated from observed spot-price samples.
 
-The embedded chart is a visual reference only. It is not yet connected to the Python analysis engine. Its quote may differ from JustMarkets. Do not interpret the chart as a broker quote or a trade recommendation.
+## Important sampling limitation
 
-## Analysis engine
+These locally aggregated bars are **sampled-price bars**, not complete exchange/broker OHLC candles. Their highs and lows contain only values observed at the polling times. They can miss moves between samples, and there is no historical spot-candle backfill in this no-key configuration.
 
-`engine/` contains deterministic XAUUSD analysis code that accepts timestamped OHLC candles supplied by a caller. It does not fetch market data, connect to a broker, or execute trades.
+The app must show this limitation and must not describe the bars as JustMarkets candles. It does not synthesize missing observations or silently substitute COMEX futures.
 
-The engine must only receive validated candles with source and timestamps. Incomplete, stale, out-of-order or conflicting data must result in WAIT.
+## Signal guardrails
 
-## Planned work — not yet verified as implemented
+- The current prototype only considers a conservative M1/M5/M15 consensus.
+- Each frame needs at least 35 completed sampled bars, at least two observations per bar, fresh quote data, and recent contiguous bars.
+- The forming bar is excluded from signal calculation to avoid look-ahead/repainting.
+- If any timeframe is incomplete, stale, weak or directionally conflicting, the result is WAIT.
+- ATR-based entry/stop/target levels are indicative calculations from sampled prices, not broker-calibrated trading instructions.
+- Pending orders, broker execution, a true 20-agent committee, economic-news integration, Android push notifications and a persistent trade-outcome journal are not yet implemented.
 
-- Verified live OHLC provider for M1, M5, M15, M30, H1, H4 and D1.
-- Source and timestamp validation plus stale-feed protection.
-- Shared quote source between chart and signal engine, or explicit source mismatch guard.
-- Multi-timeframe indicators, support/resistance, trendlines, Fibonacci and market-structure analysis.
-- BUY NOW / SELL NOW and pending entry ideas with invalidation, stop and targets.
-- Turkey-local signal timestamps and estimated expiry countdown.
-- Local trade journal, outcome evaluation and Android notifications.
-- Economic calendar context where reliable data is available.
+## Android build
 
-## Build
+The debug APK is built by .github/workflows/android-build.yml using GitHub Actions.
 
-The Android debug APK is built by the GitHub Actions workflow in `.github/workflows/android-build.yml`.
+## Attribution
 
-## Safety and data integrity
-
-- No hard-coded API keys, broker passwords or tokens.
-- No sample candles or fabricated live prices.
-- Every market-data record must carry a source and timestamp.
-- No signal is guaranteed; WAIT is the correct result when evidence is insufficient.
-- No automatic brokerage execution.
+Market quote data is provided by XAUS (https://xaus.com/api/). Prices are indicative mid-market references, not tradable quotes. Follow the provider's freshness and fair-use guidance.
