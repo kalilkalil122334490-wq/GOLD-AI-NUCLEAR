@@ -29,6 +29,13 @@ class MarketDataValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(MarketDataError, "source"):
             validate_snapshot(make_snapshot(source=" "), now_timestamp=NOW)
 
+    def test_rejects_futures_proxy_mislabeled_as_spot(self):
+        with self.assertRaisesRegex(MarketDataError, "futures proxy"):
+            validate_snapshot(
+                make_snapshot(source="Yahoo Finance GC=F COMEX gold futures proxy"),
+                now_timestamp=NOW,
+            )
+
     def test_rejects_stale_quote(self):
         quote = Quote("XAUUSD", 2001.4, 2001.6, NOW - 30, "OANDA reference feed")
         with self.assertRaisesRegex(MarketDataError, "stale"):
