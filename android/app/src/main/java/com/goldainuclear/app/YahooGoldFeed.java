@@ -44,11 +44,13 @@ final class YahooGoldFeed {
         final String source;
         final double lastPrice;
         final long quoteTimestamp;
+        final boolean quoteFresh;
         final List<Candle> candles;
-        Snapshot(String timeframe, double lastPrice, long quoteTimestamp, List<Candle> candles) {
+        Snapshot(String timeframe, double lastPrice, long quoteTimestamp, boolean quoteFresh, List<Candle> candles) {
             this.timeframe = timeframe;
             this.lastPrice = lastPrice;
             this.quoteTimestamp = quoteTimestamp;
+            this.quoteFresh = quoteFresh;
             this.candles = candles;
             this.source = "Yahoo Finance • GC=F COMEX gold futures proxy (indicative; not spot XAUUSD)";
         }
@@ -130,14 +132,20 @@ final class YahooGoldFeed {
             }
             if ("H4".equals(tf)) candles = aggregateFourHour(candles);
             if (candles.isEmpty()) throw new IllegalStateException("Provider returned no valid candles");
-            double last = meta.optDouble("regularMarketPrice", Double.NaN);
-            long quoteTime = meta.optLong("regularMarketTime", 0);
-            if (!finite(last) || last <= 0 || quoteTime <= 0 || quoteTime > now || now - quoteTime > 300)
-                throw new IllegalStateException("Indicative quote is missing or stale");
             long newestCandle = candles.get(candles.size() - 1).timestamp;
             long maxAge = "D1".equals(tf) ? 172800L : 2L * timeframeSeconds(tf);
-            if (now - newestCandle > maxAge) throw new IllegalStateException("Latest candle is stale");
-            return new Snapshot(tf, last, quoteTime, candles);
+            if (now - newestCandle > maxAge) throw new IllegalStateException("Latest OHLC candle is stale");
+
+            // Keep valid candles visible when Yahoo's separate quote metadata is delayed.
+            // Never label a stale quote as live: fall back to the newest candle close and
+            // carry an explicit freshness flag to the UI. Signals remain disabled.
+            double providerPrice = meta.optDouble("regularMarketPrice", Double.NaN);
+            long providerTime = meta.optLong("regularMarketTime", 0);
+            boolean quoteFresh = finite(providerPrice) && providerPrice > 0
+                && providerTime > 0 && providerTime <= now && now - providerTime <= 300;
+            double displayPrice = quoteFresh ? providerPrice : candles.get(candles.size() - 1).close;
+            long displayTime = quoteFresh ? providerTime : newestCandle;
+            return new Snapshot(tf, displayPrice, displayTime, quoteFresh, candles);
         } finally {
             connection.disconnect();
         }
