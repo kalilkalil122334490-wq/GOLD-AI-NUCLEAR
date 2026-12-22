@@ -23,6 +23,14 @@ class PendingSignalTests(unittest.TestCase):
         self.assertEqual({s.signal_type for s in result}, {"BUY_STOP", "BUY_LIMIT"})
         self.assertTrue(all(s.stop_loss < s.entry < s.take_profit_3 for s in result))
 
+    def test_stop_entry_is_always_beyond_current_quote(self):
+        data = self.bars()
+        price = data[-1].close
+        result = propose_pending_signals(data, bias="BUY", reference_price=price,
+                                         now_timestamp=data[-1].timestamp + 1)
+        stop = next(s for s in result if s.signal_type == "BUY_STOP")
+        self.assertGreater(stop.entry, price)
+
     def test_neutral_bias_never_proposes_pending_order(self):
         self.assertEqual(propose_pending_signals(
             self.bars(), bias="WAIT", reference_price=2630,
