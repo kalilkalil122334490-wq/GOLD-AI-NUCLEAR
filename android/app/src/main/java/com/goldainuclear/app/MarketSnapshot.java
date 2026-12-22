@@ -61,7 +61,7 @@ final class MarketSnapshot {
 
     String display() {
         return String.format(Locale.US,
-                "اتجاه %s  •  EMA20 %.2f / EMA50 %.2f\\nRSI14 %.1f  •  دعم %.2f  •  مقاومة %.2f\\n%s  •  %d شمعة",
+                "اتجاه %s  •  EMA20 %.2f / EMA50 %.2f\nRSI14 %.1f  •  دعم %.2f  •  مقاومة %.2f\n%s  •  %d شمعة",
                 trend, ema20, ema50, rsi14, support, resistance, pattern, candles);
     }
 }
