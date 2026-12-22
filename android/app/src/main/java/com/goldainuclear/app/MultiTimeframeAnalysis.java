@@ -23,7 +23,7 @@ final class MultiTimeframeAnalysis {
         }
         String display() {
             return String.format(Locale.US,
-                "التوافق: %s من 7 أطر\\n%s\\nالثقة الاتجاهية: %.0f%%\\n%s",
+                "التوافق: %s من 7 أطر\n%s\nالثقة الاتجاهية: %.0f%%\n%s",
                 completed, agreement, confidence * 100.0, details);
         }
     }
@@ -64,7 +64,7 @@ final class MultiTimeframeAnalysis {
                 if ("BUY".equals(r.side)) { buys++; buyWeight += WEIGHTS[i]; }
                 else if ("SELL".equals(r.side)) { sells++; sellWeight += WEIGHTS[i]; }
                 else neutral++;
-                if (lines.length() > 0) lines.append("\\n");
+                if (lines.length() > 0) lines.append("\n");
                 lines.append(r.frame).append(": ").append(r.side)
                      .append(" • RSI ").append(String.format(Locale.US, "%.1f", r.rsi))
                      .append(" • ").append(r.count).append(" شمعة");
