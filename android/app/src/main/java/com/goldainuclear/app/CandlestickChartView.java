@@ -117,7 +117,7 @@ final class CandlestickChartView extends View {
         int start = Math.max(0, end - count);
         count = end - start;
         double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
-        for (int i = start; i < candles.size(); i++) {
+        for (int i = start; i < end; i++) {
             YahooGoldFeed.Candle c = candles.get(i);
             min = Math.min(min, c.low);
             max = Math.max(max, c.high);
@@ -158,7 +158,7 @@ final class CandlestickChartView extends View {
         // Mark the nearest confirmed local swing support/resistance from visible OHLC only.
         if (!Double.isNaN(quotePrice) && quotePrice > 0 && count >= 7) {
             double support = Double.NaN, resistance = Double.NaN;
-            for (int i = start + 2; i < candles.size() - 2; i++) {
+            for (int i = start + 2; i < end - 2; i++) {
                 YahooGoldFeed.Candle p = candles.get(i);
                 boolean pivotLow = true, pivotHigh = true;
                 for (int j = i - 2; j <= i + 2; j++) {
