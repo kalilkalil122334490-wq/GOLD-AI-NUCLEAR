@@ -83,6 +83,10 @@ final class XausSpotFeed {
         publishStored();
     }
 
+    List<Candle> getCandles(String selectedTimeframe) {
+        return store.aggregate(selectedTimeframe);
+    }
+
     void stop() {
         running = false;
         handler.removeCallbacks(pollTask);
