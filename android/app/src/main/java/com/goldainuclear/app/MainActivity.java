@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private static final String NOTIFICATION_CHANNEL = "gold_signals";
     private String lastSignalDirection = "WAIT";
     private long signalExpiresAt = 0L;
+    private android.content.SharedPreferences signalPrefs;
     private final Runnable countdownTask = new Runnable() {
         @Override public void run() {
             if (signalExpiryView == null || signalExpiresAt == 0L) return;
@@ -87,8 +88,8 @@ public class MainActivity extends Activity {
     }
     private String localTime(long seconds){
         SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.getDefault());
-        TimeZone zone=brokerTimeZone(seconds);f.setTimeZone(zone);
-        return f.format(new Date(seconds*1000L))+" • توقيت خادم JustMarkets "+zone.getID();
+        TimeZone zone=TimeZone.getTimeZone("Europe/Istanbul");f.setTimeZone(zone);
+        return f.format(new Date(seconds*1000L))+" • توقيت تركيا (Europe/Istanbul)";
     }
     private void refreshChartFromStore(){
         if(feed==null)return;
@@ -102,15 +103,21 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> m15=feed.getCandles("M15");
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(m1,m5,m15,latestPrice,latestQuoteTime);
         if(!hasLiveQuote){
-            lastSignalDirection="WAIT"; signalExpiresAt=0L; uiHandler.removeCallbacks(countdownTask);
+            // A temporary feed outage is not a confirmed WAIT signal. Keep the last emitted direction
+            // and expiry so reconnecting to the same setup cannot create duplicate history entries.
+            uiHandler.removeCallbacks(countdownTask);
             signalView.setText("التوصية الحالية: WAIT");
             signalDetails.setText("لا يوجد سعر حي مؤكد حالياً؛ لن نستخدم آخر سعر مخزن لإصدار توصية جديدة.");
             if(signalExpiryView!=null)signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
+            if(analystView!=null) analystView.setText(r.diagnostics+"\nحالة السعر: لا يوجد سعر حي مؤكد؛ لا تصدر توصية اعتماداً على البيانات المخزنة.");
+            if(historyView!=null) historyView.setText(loadSignalHistory());
             return;
         }
         boolean actionable=!r.direction.equals("WAIT");
         if(!actionable){
-            lastSignalDirection="WAIT"; signalExpiresAt=0L; uiHandler.removeCallbacks(countdownTask);
+            lastSignalDirection="WAIT"; signalExpiresAt=0L;
+            signalPrefs.edit().putString("last_direction","WAIT").putLong("expires_at",0L).apply();
+            uiHandler.removeCallbacks(countdownTask);
             if(signalExpiryView!=null) signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
             signalView.setText("التوصية الحالية: WAIT");
             signalDetails.setText(r.detail+"\nلا توجد توصية صالحة حالياً. لن نعرض دخولاً أو وقفاً أو أهدافاً ما لم تكتمل شموع OHLC المطلوبة.");
@@ -118,6 +125,7 @@ public class MainActivity extends Activity {
             if(!r.direction.equals(lastSignalDirection)){
                 lastSignalDirection=r.direction;
                 signalExpiresAt=System.currentTimeMillis()+15L*60L*1000L;
+                signalPrefs.edit().putString("last_direction",lastSignalDirection).putLong("expires_at",signalExpiresAt).apply();
                 saveSignalHistory(r); postSignalNotification(r);
             }
             if(System.currentTimeMillis()>=signalExpiresAt){
@@ -170,7 +178,7 @@ public class MainActivity extends Activity {
     }
     private String loadSignalHistory(){
         String items=getSharedPreferences("gold_signal_history",MODE_PRIVATE).getString("items","");
-        return items.isEmpty()?"لا يوجد سجل إشارات محفوظ بعد.":"سجل الإشارات المحفوظة (ليست صفقات منفذة):\n"+items;
+        return items.isEmpty()?"لا يوجد سجل إشارات محفوظ بعد.":"أرشيف إشارات سابقة فقط (غير نشطة وليست صفقات منفذة):\n"+items;
     }
 
     private String fmt(double v){return String.format(Locale.US,"%.2f",v);}
@@ -187,6 +195,9 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF101C2B);getWindow().setNavigationBarColor(0xFF101C2B);
+        signalPrefs=getSharedPreferences("gold_signal_history",MODE_PRIVATE);
+        lastSignalDirection=signalPrefs.getString("last_direction","WAIT");
+        signalExpiresAt=signalPrefs.getLong("expires_at",0L);
         feed=new XausSpotFeed(this);
         LinearLayout app=new LinearLayout(this);app.setOrientation(LinearLayout.VERTICAL);
         app.setBackgroundColor(0xFFFFFFFF);app.setPadding(dp(10),dp(6),dp(10),dp(8));
@@ -214,7 +225,7 @@ public class MainActivity extends Activity {
         chart.setMinimumHeight(dp(360));
         chart.setContentDescription("مخطط شموع الذهب XAUUSD");
         chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(430)));
-        section(chartScreen,"مواعيد التداول والتوقيت","يعرض التطبيق أوقات الإشارات وفق توقيت خادم JustMarkets (GMT+2 شتاءً وGMT+3 صيفاً وفق التوقيت الصيفي الأوروبي). جدول XAUUSD المنشور حالياً: الاثنين 01:01–23:58، ومن الثلاثاء إلى الجمعة 01:00–23:58، والسبت والأحد مغلقان. توجد استراحة يومية بعد 23:58 حتى الافتتاح التالي. قد تتغير المواعيد في العطلات؛ راجع مواصفات الرمز داخل MT5. مصدر السعر والشموع Biquote إرشادي وليس اتصالاً بحساب JustMarkets.");
+        section(chartScreen,"مواعيد التداول والتوقيت","وقت إصدار الإشارة معروض بتوقيت تركيا المحلي (Europe/Istanbul)، وليس كتوقيت خادم JustMarkets. جدول الجلسة المعروض تقديري وقد يختلف حسب العطلات ومواصفات رمز XAUUSD لدى الوسيط؛ تحقق من ساعات التداول داخل MT5. مصدر السعر والشموع Biquote استرشادي وليس اتصالاً بحساب JustMarkets.");
         chartScroll.addView(chartScreen);
 
         ScrollView signalsScroll=new ScrollView(this);
@@ -223,7 +234,7 @@ public class MainActivity extends Activity {
         signalExpiryView=text("الصلاحية: لا توجد توصية نشطة",13,false);signalsScreen.addView(signalExpiryView);
         signalView=text("التوصية الحالية: WAIT",20,true);signalsScreen.addView(signalView);
         signalDetails=text("نجمع عينات السعر. لا نعرض توصية قبل اكتمال بيانات كافية.",13,false);signalsScreen.addView(signalDetails);
-        section(signalsScreen,"شروط التوصية","يُشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات لكل من M1 وM5 وM15، وحداثة السعر، وتوافق اتجاه الأطر الثلاثة. عند التعارض تكون النتيجة WAIT.");
+        section(signalsScreen,"شروط التوصية","يُشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات لكل إطار: الدقيقة (M1)، و5 دقائق (M5)، و15 دقيقة (M15)، مع سعر حي حديث وتوافق الاتجاهات الثلاثة. عند نقص البيانات أو تعارض الاتجاه تكون النتيجة WAIT.");
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
         section(signalsScreen,"التوصيات المعلقة","لن ننشئ BUY LIMIT أو SELL LIMIT أو BUY STOP أو SELL STOP قبل تفعيل سجل بيانات موثوق وآلية صلاحية ومتابعة. لا توجد أوامر حقيقية على JustMarkets.");
