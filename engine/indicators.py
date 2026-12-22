@@ -42,26 +42,32 @@ def bollinger(values: Sequence[float], period: int = 20, deviations: float = 2.0
 
 
 def macd(values: Sequence[float], fast: int = 12, slow: int = 26, signal: int = 9) -> tuple[float, float, float] | None:
+    """Return MACD line, signal line and histogram using consistently seeded EMAs."""
     _valid_period(fast)
     _valid_period(slow)
     _valid_period(signal)
     if fast >= slow:
         raise ValueError("fast period must be smaller than slow period")
+    if not all(isfinite(v) for v in values):
+        raise ValueError("values must be finite")
     if len(values) < slow + signal - 1:
         return None
-    alpha_fast, alpha_slow = 2 / (fast + 1), 2 / (slow + 1)
-    fast_ema = sum(values[:fast]) / fast
-    slow_ema = sum(values[:slow]) / slow
-    line_values = []
-    for i in range(slow, len(values)):
-        fast_ema = alpha_fast * values[i] + (1 - alpha_fast) * fast_ema
-        slow_ema = alpha_slow * values[i] + (1 - alpha_slow) * slow_ema
-        line_values.append(fast_ema - slow_ema)
-    # Signal EMA is seeded with the first signal-period MACD values.
-    if len(line_values) < signal:
-        return None
+
+    def ema_series(period: int) -> list[float]:
+        alpha = 2.0 / (period + 1)
+        current = sum(values[:period]) / period
+        result = [current]
+        for value in values[period:]:
+            current = alpha * value + (1 - alpha) * current
+            result.append(current)
+        return result
+
+    fast_values = ema_series(fast)
+    slow_values = ema_series(slow)
+    offset = slow - fast
+    line_values = [fast_values[i + offset] - slow_values[i] for i in range(len(slow_values))]
+    alpha_signal = 2.0 / (signal + 1)
     signal_line = sum(line_values[:signal]) / signal
-    alpha_signal = 2 / (signal + 1)
     for value in line_values[signal:]:
         signal_line = alpha_signal * value + (1 - alpha_signal) * signal_line
     line = line_values[-1]
@@ -138,7 +144,7 @@ def donchian(candles: Sequence[Candle], period: int = 20) -> tuple[float, float,
 
 
 def adx(candles: Sequence[Candle], period: int = 14) -> tuple[float, float, float] | None:
-    """Return (ADX, +DI, -DI) using Wilder smoothing."""
+    """Return (ADX, +DI, -DI) using Wilder smoothing, including the newest bar."""
     _valid_period(period)
     if len(candles) < 2 * period + 1:
         return None
@@ -154,10 +160,9 @@ def adx(candles: Sequence[Candle], period: int = 14) -> tuple[float, float, floa
     minus = sum(minus_dm[:period])
     dx_values = []
     for i in range(period, len(true_ranges)):
-        if i > period:
-            tr = tr - tr / period + true_ranges[i]
-            plus = plus - plus / period + plus_dm[i]
-            minus = minus - minus / period + minus_dm[i]
+        tr = tr - tr / period + true_ranges[i]
+        plus = plus - plus / period + plus_dm[i]
+        minus = minus - minus / period + minus_dm[i]
         if tr <= 0:
             dx_values.append(0.0)
             continue
@@ -169,7 +174,6 @@ def adx(candles: Sequence[Candle], period: int = 14) -> tuple[float, float, floa
     value = sum(dx_values[:period]) / period
     for dx in dx_values[period:]:
         value = ((period - 1) * value + dx) / period
-    # Recompute latest directional indicators from the final smoothed sums.
     pdi = 100 * plus / tr if tr else 0.0
     mdi = 100 * minus / tr if tr else 0.0
     return value, pdi, mdi
