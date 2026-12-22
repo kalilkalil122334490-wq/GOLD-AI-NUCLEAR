@@ -116,7 +116,7 @@ final class BiquoteClient {
             result.add(new Bar(ts, open, high, low, close));
             previous = ts;
         }
-        if (result.size() < 35) throw new Exception("Insufficient candles: " + result.size());
+        if (result.size() < 60) throw new Exception("Insufficient candles: " + result.size() + " (need 60)");
         return result;
     }
 }
