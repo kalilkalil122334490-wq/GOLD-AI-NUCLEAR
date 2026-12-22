@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> m15=feed.getCandles("M15");
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(m1,m5,m15,latestPrice,latestQuoteTime);
         signalView.setText("التوصية الحالية: "+r.direction+(r.direction.equals("WAIT")?"":" • قوة "+Math.round(r.confidence*100)+"%"));
-        if(analystView!=null) analystView.setText("تجميع بيانات الأطر للتحليل المتفق: M1 "+Math.max(0,m1.size()-1)+"/35 • M5 "+Math.max(0,m5.size()-1)+"/35 • M15 "+Math.max(0,m15.size()-1)+"/35. الشموع مبنية على عينات سعر كل نحو 30 ثانية وليست OHLC كاملة.");
+        if(analystView!=null) analystView.setText(r.diagnostics+"\\n"+r.detail+"\\nمهم: لا يُحتسب عدد الشموع الخام؛ يجب أن تكون 35 شمعة متتالية مكتملة بلا فجوات. الشموع مبنية على عينات XAUS وليست OHLC كاملة من الوسيط.");
         if(!r.direction.equals("WAIT")){
             signalDetails.setText(r.detail+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                 +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
