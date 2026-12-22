@@ -103,6 +103,18 @@ class BiquoteClient:
         except (KeyError, TypeError, ValueError) as exc:
             raise BiquoteError(f"Malformed {key} candle response: {exc}") from exc
         result.sort(key=lambda candle: candle.timestamp)
+        seconds = TIMEFRAME_SECONDS[key]
+        previous = 0
+        for candle in result:
+            try:
+                candle.validate()
+            except (ValueError, TypeError) as exc:
+                raise BiquoteError(f"Invalid {key} OHLC candle: {exc}") from exc
+            if candle.timestamp <= previous:
+                raise BiquoteError(f"{key} candles contain duplicate timestamps.")
+            if candle.timestamp % seconds:
+                raise BiquoteError(f"{key} candle timestamp is not aligned to its timeframe.")
+            previous = candle.timestamp
         return result
 
     def snapshot(self, timeframe: str, limit: int = 300) -> MarketSnapshot:
