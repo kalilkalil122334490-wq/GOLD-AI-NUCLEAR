@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
  * pass freshness/OHLC checks. It is not a JustMarkets quote.
  */
 final class YahooGoldFeed {
-    private static final String SYMBOL = "XAUUSD%3DX";
+    private static final String SYMBOL = "XAUUSD=X";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
