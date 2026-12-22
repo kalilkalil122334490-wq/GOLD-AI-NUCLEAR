@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         LinearLayout frames = new LinearLayout(this); frames.setOrientation(LinearLayout.HORIZONTAL);
         for (String frame : BiquoteClient.FRAMES) {
             Button b = new Button(this); b.setText(frame); b.setTextSize(11);
-            b.setOnClickListener(v -> { selectedFrame = frame; frameLabel.setText("TIMEFRAME • " + frame); refreshCandles(); });
+            b.setOnClickListener(v -> { selectedFrame = frame; frameLabel.setText("TIMEFRAME • " + frame); worker.execute(this::refreshCandles); });
             frames.addView(b);
         }
         scroller.addView(frames); root.addView(scroller);
