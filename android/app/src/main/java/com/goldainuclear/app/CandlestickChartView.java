@@ -41,7 +41,8 @@ final class CandlestickChartView extends View {
     }
 
     private int visibleCount() {
-        return Math.max(20, Math.min(90, Math.round(90f / zoom)));
+        // Zoomed-out chart can display the full 220-candle history; default view remains readable.
+        return Math.max(20, Math.min(220, Math.round(110f / zoom)));
     }
 
     private void clampPan() {
