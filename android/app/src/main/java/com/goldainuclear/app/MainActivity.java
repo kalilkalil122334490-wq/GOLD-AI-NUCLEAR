@@ -2,6 +2,9 @@ package com.goldainuclear.app;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Button;
 import android.graphics.Typeface;
 import android.view.ViewGroup;
 import android.webkit.WebChromeClient;
@@ -16,6 +19,16 @@ import android.widget.TextView;
 
 public class MainActivity extends Activity {
     private WebView liveChart;
+    private TextView livePrice;
+    private TextView feedStatus;
+    private String selectedTimeframe = "M1";
+    private final Handler refreshHandler = new Handler(Looper.getMainLooper());
+    private final Runnable refreshTask = new Runnable() {
+        @Override public void run() {
+            refreshMarketData();
+            refreshHandler.postDelayed(this, 60000L);
+        }
+    };
 
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
@@ -81,6 +94,32 @@ public class MainActivity extends Activity {
         return liveChart;
     }
 
+    private void refreshMarketData() {
+        feedStatus.setText("Connecting to indicative XAUUSD feed…");
+        YahooGoldFeed.fetch(selectedTimeframe, (snapshot, error) -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (error != null || snapshot == null) {
+                feedStatus.setText("FEED UNAVAILABLE • " + (error == null ? "No data" : error));
+                return;
+            }
+            livePrice.setText(String.format(java.util.Locale.US, "XAUUSD  %.2f", snapshot.lastPrice));
+            long age = Math.max(0L, System.currentTimeMillis() / 1000L - snapshot.quoteTimestamp);
+            feedStatus.setText(snapshot.source + " • " + snapshot.timeframe + " • "
+                + snapshot.candles.size() + " validated candles • quote age " + age + "s");
+        });
+    }
+
+    private void chooseTimeframe(LinearLayout root, String tf) {
+        Button button = new Button(this);
+        button.setText(tf);
+        button.setAllCaps(false);
+        button.setOnClickListener(v -> {
+            selectedTimeframe = tf;
+            refreshMarketData();
+        });
+        root.addView(button, new LinearLayout.LayoutParams(0, dp(48), 1f));
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF101C2B);
@@ -96,6 +135,21 @@ public class MainActivity extends Activity {
         title.setTextColor(0xFF10243A);
         root.addView(title);
         root.addView(text("XAUUSD • Live reference chart", 15, false));
+        livePrice = text("XAUUSD  —", 26, true);
+        livePrice.setTextColor(0xFF087443);
+        root.addView(livePrice);
+        feedStatus = text("Waiting for verified market feed…", 12, false);
+        root.addView(feedStatus);
+        LinearLayout timeframeRow = new LinearLayout(this);
+        timeframeRow.setOrientation(LinearLayout.HORIZONTAL);
+        chooseTimeframe(timeframeRow, "M1"); chooseTimeframe(timeframeRow, "M5");
+        chooseTimeframe(timeframeRow, "M15"); chooseTimeframe(timeframeRow, "M30");
+        root.addView(timeframeRow);
+        LinearLayout timeframeRow2 = new LinearLayout(this);
+        timeframeRow2.setOrientation(LinearLayout.HORIZONTAL);
+        chooseTimeframe(timeframeRow2, "H1"); chooseTimeframe(timeframeRow2, "H4");
+        chooseTimeframe(timeframeRow2, "D1");
+        root.addView(timeframeRow2);
         section(root, "LIVE GOLD CHART • OANDA", "Live TradingView reference chart: OANDA:XAUUSD. Quotes can differ from JustMarkets.");
         root.addView(createLiveChart());
         section(root, "TIMEFRAMES", "Select M1 • M5 • M15 • M30 • H1 • H4 • D1 from the chart toolbar.");
@@ -104,9 +158,12 @@ public class MainActivity extends Activity {
         section(root, "DATA INTEGRITY", "No fabricated candles or prices. A disconnected or stale feed must never produce a trade signal.");
         scroll.addView(root);
         setContentView(scroll);
+        refreshMarketData();
+        refreshHandler.postDelayed(refreshTask, 60000L);
     }
 
     @Override public void onDestroy() {
+        refreshHandler.removeCallbacksAndMessages(null);
         if (liveChart != null) {
             liveChart.stopLoading();
             liveChart.loadUrl("about:blank");
