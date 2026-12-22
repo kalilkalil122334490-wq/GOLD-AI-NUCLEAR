@@ -209,19 +209,24 @@ public class MainActivity extends Activity {
     private void evaluateSignalOutcomes(){
         JSONArray journal=loadOutcomeJournal();
         long now=System.currentTimeMillis();
+        java.util.List<XausSpotFeed.Candle> m1=feed.getCandles("M1");
+        int end=Math.max(0,m1.size()-1); // exclude the currently forming candle
         boolean changed=false;
         for(int i=0;i<journal.length();i++){
             JSONObject item=journal.optJSONObject(i);
             if(item==null||!"PENDING".equals(item.optString("status")))continue;
             String dir=item.optString("direction");
             double stop=item.optDouble("stop",Double.NaN), target=item.optDouble("target1",Double.NaN);
+            long createdQuote=item.optLong("created_quote_ts",0L);
             String outcome=null;
-            if("BUY".equals(dir)){
-                if(latestPrice>=target)outcome="SUCCESS";
-                else if(latestPrice<=stop)outcome="FAILED";
-            }else if("SELL".equals(dir)){
-                if(latestPrice<=target)outcome="SUCCESS";
-                else if(latestPrice>=stop)outcome="FAILED";
+            for(int j=0;j<end;j++){
+                XausSpotFeed.Candle candle=m1.get(j);
+                if(candle.timestamp<=createdQuote)continue;
+                boolean hitTarget="BUY".equals(dir)?candle.high>=target:candle.low<=target;
+                boolean hitStop="BUY".equals(dir)?candle.low<=stop:candle.high>=stop;
+                if(hitTarget&&hitStop){outcome="AMBIGUOUS";break;}
+                if(hitTarget){outcome="SUCCESS";break;}
+                if(hitStop){outcome="FAILED";break;}
             }
             if(outcome==null && now-item.optLong("created",now)>=15L*60L*1000L)outcome="EXPIRED";
             if(outcome!=null){
@@ -249,7 +254,7 @@ public class MainActivity extends Activity {
             JSONObject item=new JSONObject();
             item.put("fingerprint",fingerprint);item.put("direction",r.direction);
             item.put("entry",r.entry);item.put("stop",r.stop);item.put("target1",r.target1);
-            item.put("created",System.currentTimeMillis());item.put("status","PENDING");
+            item.put("created",System.currentTimeMillis());item.put("created_quote_ts",latestQuoteTime);item.put("status","PENDING");
             journal.put(item);
             JSONArray kept=new JSONArray();
             for(int i=Math.max(0,journal.length()-100);i<journal.length();i++)kept.put(journal.getJSONObject(i));
@@ -275,7 +280,8 @@ public class MainActivity extends Activity {
             String status=item.optString("status","PENDING");
             String label="SUCCESS".equals(status)?"ناجحة • تحقق الهدف الأول":
                 "FAILED".equals(status)?"خاطئة • تحقق وقف الخسارة":
-                "EXPIRED".equals(status)?"انتهت دون حسم":"قيد المتابعة";
+                "EXPIRED".equals(status)?"انتهت دون حسم":
+                "AMBIGUOUS".equals(status)?"ملتبسة • لامس الهدف والوقف ضمن شمعة واحدة":"قيد المتابعة";
             out.append("\n").append(item.optString("direction")).append(" • ").append(label)
                .append(" • دخول ").append(fmt(item.optDouble("entry",0)));
         }
