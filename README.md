@@ -1,38 +1,34 @@
 # GOLD AI NUCLEAR
 
-Android XAU/USD reference-price monitor and conservative multi-timeframe analysis prototype.
+Android XAUUSD monitor and conservative multi-timeframe analysis prototype.
 
-The app does not connect to JustMarkets, does not receive broker bid/ask or spread, and never places orders.
+## Free market-data path
 
-## Free data path
-
-- Primary quote: XAUS public /api/v1/spot?compact=1 endpoint; no API key or account required.
-- Polling cadence: approximately 30 seconds, matching the provider's stated spot refresh cadence.
-- Quote validation: data_state.status must be fresh, age must be at most 120 seconds, stale flag must not be true, and the provider quote timestamp must be recent and not in the future.
-- Observations are stored locally in SQLite on the Android device.
-- M1, M5, M15, M30, H1, H4 and D1 bars are aggregated from observed spot-price samples.
-
-## Important sampling limitation
-
-These locally aggregated bars are **sampled-price bars**, not complete exchange/broker OHLC candles. Their highs and lows contain only values observed at the polling times. They can miss moves between samples, and there is no historical spot-candle backfill in this no-key configuration.
-
-XAUS also exposes a rolling intraday series sampled every five minutes; the app may seed its local observation store from those points, but it does not treat them as full OHLC bars. M1 history is collected locally after installation.
-
-The app must show this limitation and must not describe the bars as JustMarkets candles. It does not synthesize missing observations or silently substitute COMEX futures.
+- Primary provider: Biquote public REST API (no API key or signup documented).
+- Quote: `GET https://biquote.io/api/XAUUSD?allowStale=false`.
+- Candles: `GET /api/XAUUSD/ohlc` with intervals M1, M5, M15, M30, H1, H4 and D1.
+- The displayed mid quote and chart OHLC are sourced from the same provider to avoid mixing XAUS spot quotes with unrelated chart candles.
+- Quote freshness, market state, timestamp, bid/ask and spread are validated before displaying a live price.
+- OHLC bars are provider-supplied candles, not synthetic candles generated from 30-second spot snapshots.
+- The feed is MT5-derived and indicative; it is NOT a JustMarkets account feed, does not provide a JustMarkets execution price, and cannot place orders.
 
 ## Signal guardrails
 
-- The current prototype only considers a conservative M1/M5/M15 consensus.
-- Each frame needs at least 35 completed sampled bars, at least two observations per bar, fresh quote data, and recent contiguous bars.
-- The forming bar is excluded from signal calculation to avoid look-ahead/repainting.
-- If any timeframe is incomplete, stale, weak or directionally conflicting, the result is WAIT.
-- ATR-based entry/stop/target levels are indicative calculations from sampled prices, not broker-calibrated trading instructions.
-- Pending orders, broker execution, a true 20-agent committee, economic-news integration, Android push notifications and a persistent trade-outcome journal are not yet implemented.
+- Signal consensus uses M1, M5 and M15.
+- Each timeframe requires at least 35 completed consecutive candles with no missing intervals.
+- The newest potentially-forming candle is excluded from signal calculation.
+- Full provider OHLC bars are validated by their OHLC structure; they are not assigned fake sample counts.
+- If any frame is incomplete, stale, invalid or directionally conflicting, the result is WAIT.
+- ATR-based entry, stop and target levels are indicative calculations, not broker-calibrated trading instructions.
+
+## Not implemented yet
+
+Pending-order lifecycle and expiry tracking, actual trade execution, a true 20-agent independent analyst committee, a verified economic-news alert pipeline, Android external notifications, and a persistent trade-outcome journal are not yet implemented. The app must not imply otherwise.
 
 ## Android build
 
-The debug APK is built by .github/workflows/android-build.yml using GitHub Actions.
+The debug APK is built by `.github/workflows/android-build.yml` using GitHub Actions.
 
-## Attribution
+## Data attribution and caveats
 
-Market quote data is provided by XAUS (https://xaus.com/api/). Prices are indicative mid-market references, not tradable quotes. Follow the provider's freshness and fair-use guidance.
+Market data is provided by Biquote (https://biquote.io/). Its published documentation describes public no-key REST access, MT5-derived quotes, and OHLC intervals from 1 minute to 1 day (https://biquote.io/docs/). Data is indicative and may differ from JustMarkets. Verify prices and spread in the broker terminal before making any trading decision.
