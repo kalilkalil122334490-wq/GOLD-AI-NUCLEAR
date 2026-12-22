@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -118,6 +120,9 @@ final class XausSpotFeed {
                 if (timestamp <= 0 || timestamp > now || now - timestamp > 120)
                     throw new IllegalStateException("XAUS quote timestamp is stale or invalid");
                 store.add(timestamp, price);
+                // Precompute all supported frames on the feed worker, never on the UI thread.
+                for (String frame : new String[]{"M1","M5","M15","M30","H1","H4","D1"})
+                    store.aggregate(frame);
                 snapshot = new Snapshot(price, timestamp, store.aggregate(timeframe));
             } catch (Exception ex) {
                 error = ex.getMessage() == null ? "XAUS feed unavailable" : ex.getMessage();
@@ -194,6 +199,7 @@ final class XausSpotFeed {
     }
 
     private static final class Store extends SQLiteOpenHelper {
+        private final Map<String,List<Candle>> cache = new HashMap<>();
         Store(Context context) { super(context, "xaus_spot_samples.db", null, 1); }
         @Override public void onCreate(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE samples (ts INTEGER PRIMARY KEY, price REAL NOT NULL)");
@@ -202,6 +208,7 @@ final class XausSpotFeed {
         @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) { }
 
         synchronized void add(long ts, double price) {
+            cache.clear();
             SQLiteDatabase db = getWritableDatabase();
             android.content.ContentValues values = new android.content.ContentValues();
             values.put("ts", ts); values.put("price", price);
@@ -210,6 +217,8 @@ final class XausSpotFeed {
         }
 
         synchronized List<Candle> aggregate(String tf) {
+            List<Candle> cached=cache.get(tf);
+            if(cached!=null) return cached;
             long step = seconds(tf);
             SQLiteDatabase db = getReadableDatabase();
             Cursor cursor = db.rawQuery("SELECT ts, price FROM samples ORDER BY ts ASC", null);
@@ -233,6 +242,7 @@ final class XausSpotFeed {
                 }
                 if (count > 0) output.add(new Candle(bucket, open, high, low, close, count));
             } finally { cursor.close(); }
+            cache.put(tf,output);
             return output;
         }
     }
