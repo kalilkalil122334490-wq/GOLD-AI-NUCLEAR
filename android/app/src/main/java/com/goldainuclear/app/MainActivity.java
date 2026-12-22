@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
             lastSignalDirection="WAIT"; signalExpiresAt=0L; uiHandler.removeCallbacks(countdownTask);
             if(signalExpiryView!=null) signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
             signalView.setText("التوصية الحالية: WAIT");
-            signalDetails.setText(r.detail+"\\nلا توجد توصية صالحة حالياً. لن نعرض دخولاً أو وقفاً أو أهدافاً ما لم تكتمل شموع OHLC المطلوبة.");
+            signalDetails.setText(r.detail+"\nلا توجد توصية صالحة حالياً. لن نعرض دخولاً أو وقفاً أو أهدافاً ما لم تكتمل شموع OHLC المطلوبة.");
         } else {
             if(!r.direction.equals(lastSignalDirection)){
                 lastSignalDirection=r.direction;
@@ -126,14 +126,14 @@ public class MainActivity extends Activity {
                 if(signalExpiryView!=null) signalExpiryView.setText("انتهت صلاحية التوصية بعد 15 دقيقة");
             } else {
                 signalView.setText("التوصية الحالية: "+r.direction+" • قوة "+Math.round(r.confidence*100)+"%");
-                signalDetails.setText(r.detail+"\\nالدخول الإرشادي: "+fmt(r.entry)+"\\nوقف الخسارة: "+fmt(r.stop)
-                    +"\\nالهدف الأول: "+fmt(r.target1)+"\\nالهدف الثاني: "+fmt(r.target2)
-                    +"\\nوقت الإصدار: "+localTime(latestQuoteTime)
-                    +"\\nتنبيه: مستويات إرشادية من Biquote وليست أسعار تنفيذ لدى JustMarkets.");
+                signalDetails.setText(r.detail+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
+                    +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
+                    +"\nوقت الإصدار: "+localTime(latestQuoteTime)
+                    +"\nتنبيه: مستويات إرشادية من Biquote وليست أسعار تنفيذ لدى JustMarkets.");
                 uiHandler.removeCallbacks(countdownTask); uiHandler.post(countdownTask);
             }
         }
-        if(analystView!=null) analystView.setText(r.diagnostics+"\\n"+r.detail+"\\nمهم: يلزم 35 شمعة مكتملة متتالية بلا فجوات لكل إطار. Biquote مصدر استرشادي وليس حساب JustMarkets.");
+        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمهم: يلزم 35 شمعة مكتملة متتالية بلا فجوات لكل إطار. Biquote مصدر استرشادي وليس حساب JustMarkets.");
         if(historyView!=null) historyView.setText(loadSignalHistory());
     }
 
@@ -163,14 +163,14 @@ public class MainActivity extends Activity {
         android.content.SharedPreferences prefs=getSharedPreferences("gold_signal_history",MODE_PRIVATE);
         String old=prefs.getString("items","");
         String entry=localTime(latestQuoteTime)+" | "+r.direction+" | دخول "+fmt(r.entry)+" | وقف "+fmt(r.stop)+" | أهداف "+fmt(r.target1)+"/"+fmt(r.target2);
-        String updated=entry+(old.isEmpty()?"":"\\n"+old);
-        String[] lines=updated.split("\\n"); StringBuilder kept=new StringBuilder();
-        for(int i=0;i<Math.min(20,lines.length);i++){if(i>0)kept.append('\\n');kept.append(lines[i]);}
+        String updated=entry+(old.isEmpty()?"":"\n"+old);
+        String[] lines=updated.split("\n"); StringBuilder kept=new StringBuilder();
+        for(int i=0;i<Math.min(20,lines.length);i++){if(i>0)kept.append('\n');kept.append(lines[i]);}
         prefs.edit().putString("items",kept.toString()).apply();
     }
     private String loadSignalHistory(){
         String items=getSharedPreferences("gold_signal_history",MODE_PRIVATE).getString("items","");
-        return items.isEmpty()?"لا يوجد سجل إشارات محفوظ بعد.":"سجل الإشارات المحفوظة (ليست صفقات منفذة):\\n"+items;
+        return items.isEmpty()?"لا يوجد سجل إشارات محفوظ بعد.":"سجل الإشارات المحفوظة (ليست صفقات منفذة):\n"+items;
     }
 
     private String fmt(double v){return String.format(Locale.US,"%.2f",v);}
