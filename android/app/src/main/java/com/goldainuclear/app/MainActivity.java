@@ -49,7 +49,6 @@ public class MainActivity extends Activity {
             uiHandler.postDelayed(this, 1000L);
         }
     };
-    private TextView tradeRefreshStatus;
     private String selectedTimeframe="M15";
     private double latestPrice=Double.NaN;
     private long latestQuoteTime=0;
