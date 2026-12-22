@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
-    private TextView price, status, source, spread, frameLabel;
+    private TextView price, status, source, spread, frameLabel, analysis;
     private CandleChartView chart;
     private String selectedFrame = "M1";
     private volatile boolean alive = true;
@@ -85,7 +85,13 @@ public class MainActivity extends Activity {
         final String frame = selectedFrame;
         try {
             java.util.List<BiquoteClient.Bar> bars = BiquoteClient.candles(frame);
-            runOnUiThread(() -> { if (alive && frame.equals(selectedFrame)) chart.setBars(bars); });
+            MarketSnapshot snapshot = MarketSnapshot.from(bars);
+            runOnUiThread(() -> {
+                if (alive && frame.equals(selectedFrame)) {
+                    chart.setBars(bars);
+                    analysis.setText(snapshot == null ? "بيانات غير كافية أو غير صالحة للتحليل." : snapshot.display());
+                }
+            });
         } catch (Exception e) {
             runOnUiThread(() -> { if (alive && frame.equals(selectedFrame)) status.setText("CANDLE FEED ERROR • " + e.getMessage()); });
         }
