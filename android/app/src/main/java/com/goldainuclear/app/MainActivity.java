@@ -14,7 +14,7 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/** Android XAUUSD spot dashboard. Uses locally sampled free spot quotes, not broker execution data. */
+/** Android XAUUSD spot dashboard. Uses free Biquote MT5-derived indicative quotes and OHLC, not broker execution data. */
 public class MainActivity extends Activity {
     private XausSpotFeed feed;
     private CandlestickChartView chart;
@@ -143,7 +143,7 @@ public class MainActivity extends Activity {
             }
             latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
-            feedStatus.setText("مصدر XAUS • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()+" • آخر تحديث: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
+            feedStatus.setText("مصدر Biquote • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()+" • آخر تحديث: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
             refreshChartFromStore();updateSignal();
         });
     }
