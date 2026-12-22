@@ -67,6 +67,9 @@ def validate_snapshot(
         raise MarketDataError("Only an explicitly mapped XAUUSD/GOLD symbol is accepted.")
     if not snapshot.source.strip():
         raise MarketDataError("Market data source is missing.")
+    source_identity = snapshot.source.casefold()
+    if any(marker in source_identity for marker in ("gc=f", "comex", "gold futures", "futures proxy")):
+        raise MarketDataError("A gold-futures proxy cannot be relabeled as spot XAUUSD.")
     if snapshot.received_at <= 0 or snapshot.received_at > now_timestamp:
         raise MarketDataError("Snapshot receive time is invalid or in the future.")
     timeframe = snapshot.timeframe.strip().upper()
