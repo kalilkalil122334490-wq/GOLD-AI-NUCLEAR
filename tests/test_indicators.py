@@ -29,6 +29,12 @@ class IndicatorSuiteTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertAlmostEqual(result[2], result[0] - result[1])
 
+    def test_macd_tracks_all_bars_before_slow_seed(self):
+        rising = [float(i) for i in range(60)]
+        changed = rising.copy()
+        changed[15] += 100
+        self.assertNotEqual(macd(rising)[0], macd(changed)[0])
+
     def test_oscillators_are_bounded(self):
         data = candles()
         stoch = stochastic(data)
@@ -47,6 +53,15 @@ class IndicatorSuiteTests(unittest.TestCase):
         result = adx(data)
         self.assertIsNotNone(result)
         self.assertTrue(0 <= result[0] <= 100)
+        self.assertGreater(result[1], result[2])
+
+    def test_adx_includes_latest_bar_direction(self):
+        data = candles()
+        baseline = adx(data)
+        last = data[-1]
+        data[-1] = Candle(last.timestamp, last.open, last.high + 5, last.low, last.close, last.volume)
+        updated = adx(data)
+        self.assertNotEqual(baseline[1], updated[1])
 
     def test_classic_pivots(self):
         levels = classic_pivots(2350, 2300, 2325)
