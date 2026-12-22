@@ -1,48 +1,46 @@
 # GOLD AI NUCLEAR
 
-**Independent XAUUSD trading-intelligence platform for Android, XM and MetaTrader 5.**
+Android-focused XAUUSD market research and decision-support application.
 
-GOLD AI NUCLEAR is being developed as a gold-specific research and decision-support system. It is not connected to a live broker account yet and does not place trades.
+The app does not connect to a brokerage account and does not place orders. It is intended to display a live reference chart and, once a verified candle feed is integrated, produce evidence-based BUY / SELL / WAIT analysis.
 
-## Product scope
+## Current Android implementation
 
-- Live XAUUSD market feed through a verified MT5 bridge (integration is a later milestone).
-- Candlestick chart with M1, M5, M15, M30, H1 and H4 views.
-- Multi-timeframe technical analysis: EMA, RSI, ATR, swing highs/lows, support/resistance, trendlines and Fibonacci.
-- Pattern and market-structure detection, liquidity sweeps and false-breakout analysis when sufficient data exists.
-- Economic-calendar/news context with source timestamps.
-- Evidence-scored BUY / SELL / WAIT decisions with entry, invalidation, stop and targets.
-- Conservative signal gate: conflicting, stale or incomplete evidence must produce WAIT, not a forced trade.
-- Risk controls, trade journal and Android push notifications.
-- Persistent SQLite trade-outcome memory for local app storage; the Python storage adapter is implemented and tested, but is not yet wired into Android.
-- Automated tests and walk-forward evaluation before any strategy is considered production-ready.
+- Native Android launcher application.
+- Internet permission for the embedded chart.
+- TradingView chart embedded in a WebView using the OANDA:XAUUSD reference symbol.
+- Chart timezone set to Europe/Istanbul.
+- Chart timeframe selector is provided by the embedded chart, including 1m, 5m, 15m, 30m, 1h, 4h and 1D where supported by the data provider.
+- WebView error handling and Activity lifecycle cleanup.
+- Clear WAIT state while the analysis engine has no verified live OHLC feed.
 
-## Repository layout
+The embedded chart is a visual reference only. It is not yet connected to the Python analysis engine. Its quote may differ from JustMarkets. Do not interpret the chart as a broker quote or a trade recommendation.
 
-```
-engine/                 Python analysis engine
-tests/                  Automated engine tests
-android/                Android application (planned)
-.github/workflows/      Continuous integration
-```
+## Analysis engine
 
-## Run the engine tests
+`engine/` contains deterministic XAUUSD analysis code that accepts timestamped OHLC candles supplied by a caller. It does not fetch market data, connect to a broker, or execute trades.
 
-Python 3.11+:
+The engine must only receive validated candles with source and timestamps. Incomplete, stale, out-of-order or conflicting data must result in WAIT.
 
-```bash
-python -m unittest discover -s tests -v
-```
+## Planned work — not yet verified as implemented
+
+- Verified live OHLC provider for M1, M5, M15, M30, H1, H4 and D1.
+- Source and timestamp validation plus stale-feed protection.
+- Shared quote source between chart and signal engine, or explicit source mismatch guard.
+- Multi-timeframe indicators, support/resistance, trendlines, Fibonacci and market-structure analysis.
+- BUY NOW / SELL NOW and pending entry ideas with invalidation, stop and targets.
+- Turkey-local signal timestamps and estimated expiry countdown.
+- Local trade journal, outcome evaluation and Android notifications.
+- Economic calendar context where reliable data is available.
+
+## Build
+
+The Android debug APK is built by the GitHub Actions workflow in `.github/workflows/android-build.yml`.
 
 ## Safety and data integrity
 
-- No hard-coded API keys, broker passwords or Telegram tokens. Use environment variables / secret storage.
-- Never treat demo candles or sample payloads as live market data.
-- Every market-data record must carry its source and timestamp.
-- No signal is guaranteed. The engine may return WAIT whenever evidence is insufficient or contradictory.
-- Broker execution is out of scope until data quality, risk controls and paper-trading tests pass.
-- Store SQLite trade journals in private application storage, never in the Git repository.
-
-## Current status
-
-The Python analysis core, executable quote validation, and persistent SQLite trade-memory adapter are under development and covered by CI tests. MT5 connectivity, Android UI, live chart streaming, news integration and push notifications are not yet implemented or verified.
+- No hard-coded API keys, broker passwords or tokens.
+- No sample candles or fabricated live prices.
+- Every market-data record must carry a source and timestamp.
+- No signal is guaranteed; WAIT is the correct result when evidence is insufficient.
+- No automatic brokerage execution.
