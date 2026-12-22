@@ -1,0 +1,28 @@
+name: Biquote XAUUSD Feed Check
+
+on:
+  push:
+    branches: [main, biquote-xauusd-integration]
+    paths:
+      - "engine/biquote.py"
+      - "engine/market_data.py"
+      - "scripts/check_biquote_feed.py"
+      - "tests/test_biquote.py"
+      - ".github/workflows/biquote-feed-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  feed-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate provider adapter tests
+        run: python -m unittest discover -s tests -p 'test_biquote.py' -v
+      - name: Verify live XAUUSD quote and seven candle timeframes
+        run: python scripts/check_biquote_feed.py

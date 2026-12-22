@@ -1,13 +1,13 @@
 # GOLD AI NUCLEAR
 
-**Independent XAUUSD trading-intelligence platform for Android, XM and MetaTrader 5.**
+**Independent XAUUSD trading-intelligence platform for Android, using an indicative public gold feed (Biquote) with JustMarkets as the user's broker context.**
 
 GOLD AI NUCLEAR is being developed as a gold-specific research and decision-support system. It is not connected to a live broker account yet and does not place trades.
 
 ## Product scope
 
-- Live XAUUSD market feed through a verified MT5 bridge (integration is a later milestone).
-- Candlestick chart with M1, M5, M15, M30, H1 and H4 views.
+- Initial Android integration with the public Biquote XAUUSD REST quote and OHLC endpoints (indicative feed; not a JustMarkets execution quote).
+- Native candlestick chart with M1, M5, M15, M30, H1, H4 and D1 views (initial implementation; build/device verification pending).
 - Multi-timeframe technical analysis: EMA, RSI, ATR, swing highs/lows, support/resistance, trendlines and Fibonacci.
 - Pattern and market-structure detection, liquidity sweeps and false-breakout analysis when sufficient data exists.
 - Economic-calendar/news context with source timestamps.
@@ -45,4 +45,4 @@ python -m unittest discover -s tests -v
 
 ## Current status
 
-The Python analysis core, executable quote validation, and persistent SQLite trade-memory adapter are under development and covered by CI tests. MT5 connectivity, Android UI, live chart streaming, news integration and push notifications are not yet implemented or verified.
+The Python analysis core and trade-memory adapter are covered by unit tests. An initial Biquote quote/candle adapter and Android REST polling/chart UI have been added on a feature branch. Live provider payload validation, Android build/device testing, streaming updates, production signals, news integration and push notifications remain unverified or incomplete.
