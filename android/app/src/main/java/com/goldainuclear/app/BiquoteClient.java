@@ -13,6 +13,7 @@ import java.util.List;
 final class BiquoteClient {
     static final String BASE = "https://biquote.io";
     static final String[] FRAMES = {"M1", "M5", "M15", "M30", "H1", "H4", "D1"};
+    static final int MIN_CANDLES = 50;
 
     static final class Quote {
         final double bid, ask;
@@ -75,31 +76,20 @@ final class BiquoteClient {
 
     static List<Bar> candles(String frame) throws Exception {
         String interval;
+        long intervalSeconds;
         switch (frame) {
-            case "M1": interval = "1m"; break;
-            case "M5": interval = "5m"; break;
-            case "M15": interval = "15m"; break;
-            case "M30": interval = "30m"; break;
-            case "H1": interval = "1h"; break;
-            case "H4": interval = "4h"; break;
-            case "D1": interval = "1d"; break;
+            case "M1": interval = "1m"; intervalSeconds = 60L; break;
+            case "M5": interval = "5m"; intervalSeconds = 300L; break;
+            case "M15": interval = "15m"; intervalSeconds = 900L; break;
+            case "M30": interval = "30m"; intervalSeconds = 1800L; break;
+            case "H1": interval = "1h"; intervalSeconds = 3600L; break;
+            case "H4": interval = "4h"; intervalSeconds = 14400L; break;
+            case "D1": interval = "1d"; intervalSeconds = 86400L; break;
             default: throw new Exception("Unsupported timeframe");
         }
         JSONObject j = get("/api/XAUUSD/ohlc?interval=" + interval + "&limit=150");
         JSONArray bars = j.getJSONArray("bars");
         List<Bar> result = new ArrayList<>();
-        long intervalSeconds;
-        switch (frame) {
-            case "M1": intervalSeconds = 60L; break;
-            case "M5": intervalSeconds = 300L; break;
-            case "M15": intervalSeconds = 900L; break;
-            case "M30": intervalSeconds = 1800L; break;
-            case "H1": intervalSeconds = 3600L; break;
-            case "H4": intervalSeconds = 14400L; break;
-            case "D1": intervalSeconds = 86400L; break;
-            default: throw new Exception("Unsupported timeframe");
-        }
-        // Providers may return newest-first. Normalize the sequence before validation.
         for (int i = 0; i < bars.length(); i++) {
             JSONObject b = bars.getJSONObject(i);
             Object time = b.has("openTime") ? b.get("openTime") : b.get("timestamp");
@@ -133,7 +123,8 @@ final class BiquoteClient {
                 throw new Exception("Invalid " + frame + " candle at sorted index " + i + ": " + problem);
             previous = bar.time;
         }
-        if (result.size() < 60) throw new Exception("Insufficient candles: " + result.size() + " (need 60)");
+        if (result.size() < MIN_CANDLES)
+            throw new Exception("Insufficient candles: " + result.size() + " (need " + MIN_CANDLES + ")");
         long now = System.currentTimeMillis() / 1000L;
         if (now - previous > intervalSeconds * 2L + 60L)
             throw new Exception("Latest " + frame + " candle is stale");
