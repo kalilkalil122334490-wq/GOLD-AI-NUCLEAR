@@ -144,8 +144,7 @@ public class MainActivity extends Activity {
         MultiTimeframeAnalysis.Result result = MultiTimeframeAnalysis.analyze();
         boolean directionChanged = !result.direction.equals(activeSignal);
         List<PendingSignalEngine.Signal> proposed = new ArrayList<>();
-        if (("BUY".equals(result.direction) || "SELL".equals(result.direction)) &&
-                directionChanged) {
+        if ("BUY".equals(result.direction) || "SELL".equals(result.direction)) {
             try {
                 BiquoteClient.Quote q = BiquoteClient.quote();
                 List<BiquoteClient.Bar> m15 = BiquoteClient.candles("M15");
