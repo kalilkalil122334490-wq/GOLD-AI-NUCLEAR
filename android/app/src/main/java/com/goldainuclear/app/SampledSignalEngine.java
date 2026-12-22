@@ -23,7 +23,7 @@ final class SampledSignalEngine {
                             double livePrice, long quoteTime) {
         long now=System.currentTimeMillis()/1000L;
         Frame a=frame(m1,60,now,2), b=frame(m5,300,now,1), c=frame(m15,900,now,2);
-        String diagnostic="شموع متتالية مكتملة صالحة: M1 "+a.validBars+"/35 • M5 "+b.validBars+
+        String diagnostic="شموع OHLC مكتملة متتالية: M1 "+a.validBars+"/35 • M5 "+b.validBars+
             "/35 • M15 "+c.validBars+"/35";
         if (quoteTime<=0 || now-quoteTime>120 || quoteTime>now)
             return waitFor("سعر XAUS غير حديث أو توقيته غير صالح؛ أوقفنا التوصية.",diagnostic);
@@ -77,7 +77,7 @@ final class SampledSignalEngine {
         }
         out.validBars=run;
         if(run<REQUIRED_BARS) {
-            out.reason="المتوفر "+run+" شمعة متتالية فقط؛ يلزم 35، مع عينتين على الأقل لكل شمعة M1/M15";
+            out.reason="المتوفر "+run+" شمعة مكتملة متتالية فقط؛ يلزم 35 شمعة بلا فجوات";
             return out;
         }
         int start=n-REQUIRED_BARS;
@@ -115,7 +115,7 @@ final class SampledSignalEngine {
     private static boolean validCandle(XausSpotFeed.Candle x,int minSamples) {
         return x!=null && finite(x.open)&&finite(x.high)&&finite(x.low)&&finite(x.close)&&
             x.low>0&&x.high>=x.low&&x.open>=x.low&&x.open<=x.high&&
-            x.close>=x.low&&x.close<=x.high&&x.samples>=minSamples;
+            x.close>=x.low&&x.close<=x.high&&(x.fullOhlc||x.samples>=minSamples);
     }
     private static double ema(double[] x,int p) {
         if(x.length<p)return Double.NaN;
