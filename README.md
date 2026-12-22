@@ -16,6 +16,8 @@ The app does not connect to JustMarkets, does not receive broker bid/ask or spre
 
 These locally aggregated bars are **sampled-price bars**, not complete exchange/broker OHLC candles. Their highs and lows contain only values observed at the polling times. They can miss moves between samples, and there is no historical spot-candle backfill in this no-key configuration.
 
+XAUS also exposes a rolling intraday series sampled every five minutes; the app may seed its local observation store from those points, but it does not treat them as full OHLC bars. M1 history is collected locally after installation.
+
 The app must show this limitation and must not describe the bars as JustMarkets candles. It does not synthesize missing observations or silently substitute COMEX futures.
 
 ## Signal guardrails
