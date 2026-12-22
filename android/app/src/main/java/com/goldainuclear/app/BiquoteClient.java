@@ -99,22 +99,39 @@ final class BiquoteClient {
             case "D1": intervalSeconds = 86400L; break;
             default: throw new Exception("Unsupported timeframe");
         }
-        long previous = -1L;
+        // Providers may return newest-first. Normalize the sequence before validation.
         for (int i = 0; i < bars.length(); i++) {
             JSONObject b = bars.getJSONObject(i);
             Object time = b.has("openTime") ? b.get("openTime") : b.get("timestamp");
             long ts = timestamp(time);
             double open = b.getDouble("open"), high = b.getDouble("high");
             double low = b.getDouble("low"), close = b.getDouble("close");
-            if (ts <= 0 || ts > System.currentTimeMillis() / 1000L + 60L ||
-                    ts % intervalSeconds != 0L || ts <= previous ||
-                    open <= 0 || high <= 0 || low <= 0 || close <= 0 ||
-                    high < Math.max(open, close) || low > Math.min(open, close) ||
-                    high < low) {
-                throw new Exception("Invalid or out-of-order OHLC candle at index " + i);
-            }
             result.add(new Bar(ts, open, high, low, close));
-            previous = ts;
+        }
+        result.sort((a, b) -> Long.compare(a.time, b.time));
+
+        long previous = -1L;
+        for (int i = 0; i < result.size(); i++) {
+            Bar bar = result.get(i);
+            String problem = null;
+            if (bar.time <= 0) problem = "timestamp is missing";
+            else if (bar.time > System.currentTimeMillis() / 1000L + 60L)
+                problem = "timestamp is in the future";
+            else if (bar.time % intervalSeconds != 0L)
+                problem = "timestamp is not aligned to " + frame;
+            else if (bar.time == previous) problem = "duplicate timestamp";
+            else if (bar.time < previous) problem = "timestamps are out of order";
+            else if (!Double.isFinite(bar.open) || !Double.isFinite(bar.high) ||
+                    !Double.isFinite(bar.low) || !Double.isFinite(bar.close))
+                problem = "non-finite OHLC value";
+            else if (bar.open <= 0 || bar.high <= 0 || bar.low <= 0 || bar.close <= 0)
+                problem = "non-positive OHLC value";
+            else if (bar.high < Math.max(bar.open, bar.close) ||
+                    bar.low > Math.min(bar.open, bar.close) || bar.high < bar.low)
+                problem = "inconsistent OHLC range";
+            if (problem != null)
+                throw new Exception("Invalid " + frame + " candle at sorted index " + i + ": " + problem);
+            previous = bar.time;
         }
         if (result.size() < 60) throw new Exception("Insufficient candles: " + result.size() + " (need 60)");
         long now = System.currentTimeMillis() / 1000L;
