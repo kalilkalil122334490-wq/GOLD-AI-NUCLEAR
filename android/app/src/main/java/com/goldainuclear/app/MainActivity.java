@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
     private CandlestickChartView chart;
     private TextView priceView, feedStatus, signalView, signalDetails, analystView;
     private TextView tradeRefreshStatus;
-    private String selectedTimeframe="M1";
+    private String selectedTimeframe="M15";
     private double latestPrice=Double.NaN;
     private long latestQuoteTime=0;
     private boolean hasLiveQuote=false;
@@ -131,13 +131,13 @@ public class MainActivity extends Activity {
         feed.start(selectedTimeframe,(snapshot,error)->{
             if(snapshot==null){
                 hasLiveQuote=false;
-                feedStatus.setText("تعذر تأكيد سعر الذهب: "+error+" • لا توجد توصية جديدة.");
+                feedStatus.setText("تعذر تأكيد سعر الذهب: "+error+" • الشموع الحية غير مؤكدة؛ افحص الاتصال.");
                 priceView.setText("XAU/USD: غير متاح");
                 updateSignal();return;
             }
             latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
-            feedStatus.setText("مصدر XAUS • آخر عينة: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
+            feedStatus.setText("مصدر XAUS • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()+" • آخر عينة: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
             refreshChartFromStore();updateSignal();
         });
     }
