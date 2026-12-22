@@ -149,8 +149,8 @@ public class MainActivity extends Activity {
         chartWebView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 pageLoaded = true;
-                feedStatus.setText("الشارت متصل • FX_IDC:XAUUSD Spot • " + selectedTimeframe
-                    + " • حالة السعر والتوفر يحددها مزود TradingView.");
+                feedStatus.setText("تم تحميل صفحة الشارت • FX_IDC:XAUUSD Spot • " + selectedTimeframe
+                    + " • هذا لا يؤكد وصول بيانات السعر أو الشموع. خطوط التحليل تنتظر مصدر OHLC موثوق.");
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request,
                     android.webkit.WebResourceError error) {
