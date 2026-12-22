@@ -136,7 +136,8 @@ public class MainActivity extends Activity {
         MultiTimeframeAnalysis.Result result = MultiTimeframeAnalysis.analyze();
         runOnUiThread(() -> {
             if (!alive) return;
-            consensus.setText(result.display() + "\\n" + result.reason);
+            consensusBaseText = result.display() + "\n" + result.reason;
+            consensus.setText(consensusBaseText);
             if (!result.direction.equals(activeSignal)) {
                 activeSignal = result.direction;
                 if (activeSignal.equals("BUY") || activeSignal.equals("SELL")) {
@@ -169,7 +170,7 @@ public class MainActivity extends Activity {
         long seconds = remaining / 1000L;
         String countdown = String.format(Locale.US, "%02d:%02d:%02d",
                 seconds / 3600L, (seconds % 3600L) / 60L, seconds % 60L);
-        consensus.setText(consensus.getText() + "\\nوقت الإشارة (تركيا): " +
+        consensus.setText(consensusBaseText + "\nوقت الإشارة (تركيا): " +
                 fmt.format(new Date(signalIssuedAt)) + " • المتبقي: " + countdown);
     }
 
