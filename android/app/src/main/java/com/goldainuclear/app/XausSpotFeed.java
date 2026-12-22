@@ -176,6 +176,8 @@ final class XausSpotFeed {
             if(quoteError!=null) candleStatus += " • السعر: "+quoteError;
             Snapshot snapshot=new Snapshot(mid,ts,bid,ask,spread,selectedBars,candleStatus,
                 quoteError==null,quoteError);
+            final String quoteFailure=quoteError;
+            final Snapshot deliveredSnapshot=snapshot;
 
             MAIN.post(() -> {
                 boolean refreshNow;
@@ -184,7 +186,7 @@ final class XausSpotFeed {
                     refreshNow=refreshRequested;
                     refreshRequested=false;
                 }
-                if(callback!=null && running) callback.onUpdate(snapshot,quoteError);
+                if(callback!=null && running) callback.onUpdate(deliveredSnapshot,quoteFailure);
                 if(running) handler.postDelayed(pollTask,refreshNow?0L:POLL_MS);
             });
         });
