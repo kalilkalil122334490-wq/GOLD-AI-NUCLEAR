@@ -12,6 +12,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /**
  * Independent XAUUSD spot chart powered by TradingView's public chart widget.
@@ -22,6 +23,7 @@ public class MainActivity extends Activity {
     private WebView chartWebView;
     private String selectedTimeframe = "1";
     private boolean pageLoaded = false;
+    private TextView tradeRefreshStatus;
 
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
@@ -134,12 +136,26 @@ public class MainActivity extends Activity {
         root.addView(chartWebView, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(430)));
 
-        section(root, "SIGNAL • WAIT",
-            "BUY and SELL remain disabled. The TradingView embedded chart is visual market data; it does not provide this app with a verified OHLC API for independent multi-timeframe calculations.");
-        section(root, "PENDING / LIVE TRADES",
-            "Pending and live trade recommendations remain disabled until a separate verified XAUUSD Spot OHLC feed and tested risk engine are connected.");
-        section(root, "DATA SOURCE",
-            "Symbol: FX_IDC:XAUUSD (spot gold chart). Independent of your broker account. Quotes and availability are subject to TradingView's selected data provider; do not treat this embedded chart alone as an execution price.");
+        section(root, "CONSENSUS SIGNAL • WAIT", "BUY / SELL are withheld until fresh verified OHLC data reaches the analysis engine. The live chart remains visual-only.");
+        section(root, "LIVE RECOMMENDATIONS", "BUY NOW / SELL NOW will include entry, stop, TP1-TP3, confidence, Istanbul issue time and expiry after data validation.");
+        section(root, "PENDING RECOMMENDATIONS", "BUY LIMIT / SELL LIMIT / BUY STOP / SELL STOP will include trigger, invalidation, stop, targets and expiry. Recommendations only; no broker orders.");
+        root.addView(text("20 SPECIALIST ANALYSTS", 17, true));
+        String[] analysts = { "1. Multi-timeframe trend", "2. EMA structure", "3. RSI momentum", "4. MACD momentum", "5. ADX trend strength", "6. ATR volatility", "7. Bollinger compression", "8. Stochastic timing", "9. Williams %R", "10. CCI momentum", "11. Support and resistance", "12. Fibonacci structure", "13. Candlestick patterns", "14. Breakout confirmation", "15. False-breakout / liquidity trap", "16. Supply and demand zones", "17. Market regime", "18. Risk/reward auditor", "19. Economic-news risk", "20. Trade-memory reviewer" };
+        for (String analyst : analysts) section(root, analyst, "WAITING • Needs verified, fresh XAUUSD OHLC data");
+        section(root, "ECONOMIC NEWS RADAR", "News feed is not connected yet. USD, Federal Reserve, inflation and employment events need timestamped sources before alerts can be enabled.");
+        section(root, "TRADE MANAGEMENT", "Refresh will re-evaluate open and pending recommendations only after a validated market feed is connected. No prices or trade states are invented.");
+        Button refreshTrades = new Button(this);
+        refreshTrades.setText("UPDATE / RECHECK TRADES");
+        refreshTrades.setAllCaps(false);
+        refreshTrades.setOnClickListener(v -> {
+            if (!pageLoaded) { tradeRefreshStatus.setText("Chart page is not loaded. Trade recheck unavailable."); return; }
+            tradeRefreshStatus.setText("Recheck blocked: no verified OHLC feed. Existing trade records are unchanged.");
+            Toast.makeText(this, "No verified OHLC feed - no trade update made", Toast.LENGTH_LONG).show();
+        });
+        root.addView(refreshTrades, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        tradeRefreshStatus = text("Trade recheck: waiting for a verified data feed.", 12, false);
+        root.addView(tradeRefreshStatus);
+        section(root, "DATA SOURCE", "Symbol: FX_IDC:XAUUSD (spot gold chart). Independent of your broker account. Quotes and availability depend on TradingView data provider; this embedded chart is not an execution price.");
 
         scroll.addView(root);
         setContentView(scroll);
