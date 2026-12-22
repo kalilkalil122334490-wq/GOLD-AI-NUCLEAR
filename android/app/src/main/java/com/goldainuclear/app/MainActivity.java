@@ -4,65 +4,94 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Typeface;
 import android.view.Gravity;
-import android.view.ViewGroup;
+import android.view.View;
+import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
-    private int dp(float value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
-    }
+    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
+    private TextView price, status, source, spread, frameLabel;
+    private CandleChartView chart;
+    private String selectedFrame = "M1";
+    private volatile boolean alive = true;
 
-    private TextView text(String value, int size, boolean bold) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextSize(size);
-        view.setTextColor(0xFF17212B);
-        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        view.setPadding(dp(16), dp(12), dp(16), dp(12));
-        return view;
-    }
-
-    private void section(LinearLayout root, String heading, String detail) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(0xFFF1F5F8);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(0, dp(8), 0, dp(8));
-        card.setLayoutParams(params);
-        card.addView(text(heading, 18, true));
-        card.addView(text(detail, 14, false));
-        root.addView(card);
+    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
+    private TextView label(String value, int size, boolean bold, int color) {
+        TextView t = new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        t.setPadding(dp(8), dp(8), dp(8), dp(8)); return t;
     }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xFF101C2B);
         getWindow().setNavigationBarColor(0xFF101C2B);
-
-        ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(18), dp(18), dp(24));
-        root.setBackgroundColor(0xFFFFFFFF);
+        root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(14), dp(12), dp(14), dp(12));
+        root.setBackgroundColor(0xFF0B1420);
+        root.addView(label("GOLD AI NUCLEAR", 23, true, 0xFFFFFFFF));
+        root.addView(label("XAUUSD • LIVE REFERENCE FEED", 12, true, 0xFF9AA9B8));
+        price = label("— — —", 34, true, 0xFFFFD166); root.addView(price);
+        spread = label("Bid / Ask: waiting…", 13, false, 0xFFB8C4D0); root.addView(spread);
+        status = label("Connecting to Biquote…", 13, true, 0xFFFFD166); root.addView(status);
+        source = label("Source: not connected", 11, false, 0xFF9AA9B8); root.addView(source);
 
-        TextView title = text("GOLD AI NUCLEAR", 25, true);
-        title.setTextColor(0xFF10243A);
-        root.addView(title);
-        root.addView(text("XAUUSD • Market intelligence", 15, false));
+        HorizontalScrollView scroller = new HorizontalScrollView(this);
+        LinearLayout frames = new LinearLayout(this); frames.setOrientation(LinearLayout.HORIZONTAL);
+        for (String frame : BiquoteClient.FRAMES) {
+            Button b = new Button(this); b.setText(frame); b.setTextSize(11);
+            b.setOnClickListener(v -> { selectedFrame = frame; frameLabel.setText("TIMEFRAME • " + frame); refreshCandles(); });
+            frames.addView(b);
+        }
+        scroller.addView(frames); root.addView(scroller);
+        frameLabel = label("TIMEFRAME • M1", 13, true, 0xFFFFFFFF); root.addView(frameLabel);
+        chart = new CandleChartView(this);
+        root.addView(chart, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(260)));
+        root.addView(label("SIGNAL ENGINE", 16, true, 0xFFFFFFFF));
+        root.addView(label("WAIT — signals remain disabled until all selected timeframe data is verified.", 13, false, 0xFFFFD166));
+        root.addView(label("Feed prices are indicative and may differ from JustMarkets execution prices.", 11, false, 0xFF9AA9B8));
+        ScrollView scroll = new ScrollView(this); scroll.addView(root); setContentView(scroll);
 
-        section(root, "MARKET CONNECTION", "DISCONNECTED — verified XM / MT5 feed is not connected. No live price is displayed.");
-        section(root, "LIVE CHART", "Waiting for verified OHLC candles. Demo or fabricated candles are never shown.");
-        section(root, "TIMEFRAMES", "M1  •  M5  •  M15  •  M30  •  H1  •  H4");
-        section(root, "ANALYSIS", "EMA • RSI • ATR • MACD • ADX • Support / Resistance • Fibonacci");
-        section(root, "SIGNAL ENGINE", "WAIT — no verified live market data. A trade signal will not be invented.");
-        section(root, "RISK CONTROL", "Position sizing requires verified XM contract specifications, tick value and stop distance.");
-        section(root, "SIGNAL VALIDITY", "Turkey time (Europe/Istanbul), issue time and expiry countdown will appear with verified signals.");
-        section(root, "STATUS", "Android interface foundation. MT5 bridge, live chart streaming, news and push alerts are not yet connected.");
+        worker.scheduleAtFixedRate(this::refreshQuote, 0, 5, TimeUnit.SECONDS);
+        worker.scheduleAtFixedRate(this::refreshCandles, 0, 20, TimeUnit.SECONDS);
+    }
 
-        scroll.addView(root);
-        setContentView(scroll);
+    private void refreshQuote() {
+        try {
+            BiquoteClient.Quote q = BiquoteClient.quote();
+            runOnUiThread(() -> {
+                if (!alive) return;
+                price.setText(String.format(Locale.US, "$%,.2f", q.mid()));
+                spread.setText(String.format(Locale.US, "Bid %.2f  •  Ask %.2f  •  Spread %.3f", q.bid, q.ask, q.ask-q.bid));
+                status.setText("CONNECTED • " + new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(q.timestamp*1000L)) + " UTC");
+                status.setTextColor(0xFF28C89A);
+                source.setText("Indicative source: " + q.source);
+            });
+        } catch (Exception e) {
+            runOnUiThread(() -> { if (alive) { status.setText("FEED UNAVAILABLE • no fabricated price"); status.setTextColor(0xFFFF6577); } });
+        }
+    }
+
+    private void refreshCandles() {
+        final String frame = selectedFrame;
+        try {
+            java.util.List<BiquoteClient.Bar> bars = BiquoteClient.candles(frame);
+            runOnUiThread(() -> { if (alive && frame.equals(selectedFrame)) chart.setBars(bars); });
+        } catch (Exception e) {
+            runOnUiThread(() -> { if (alive && frame.equals(selectedFrame)) status.setText("CANDLE FEED ERROR • " + e.getMessage()); });
+        }
+    }
+
+    @Override protected void onDestroy() {
+        alive = false; worker.shutdownNow(); super.onDestroy();
     }
 }
