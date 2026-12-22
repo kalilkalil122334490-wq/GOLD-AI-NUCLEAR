@@ -58,10 +58,14 @@ final class XausSpotFeed {
         final List<Candle> candles;
         final double bid, ask, spread;
         final String candleStatus;
-        Snapshot(double price, long timestamp, double bid, double ask, double spread, List<Candle> candles, String candleStatus) {
+        final boolean quoteFresh;
+        final String quoteError;
+        Snapshot(double price, long timestamp, double bid, double ask, double spread,
+                 List<Candle> candles, String candleStatus, boolean quoteFresh, String quoteError) {
             this.price=price; this.timestamp=timestamp; this.bid=bid; this.ask=ask; this.spread=spread;
             this.source="Biquote • XAUUSD • MT5-derived indicative feed";
             this.candles=candles; this.candleStatus=candleStatus;
+            this.quoteFresh=quoteFresh; this.quoteError=quoteError;
         }
     }
 
@@ -107,51 +111,72 @@ final class XausSpotFeed {
         if(!running || inFlight) return;
         inFlight=true;
         IO.execute(() -> {
-            Snapshot snapshot=null; String error=null;
+            double mid=Double.NaN, bid=Double.NaN, ask=Double.NaN, spread=Double.NaN;
+            long ts=0L;
+            String quoteError=null;
+            StringBuilder candleErrors=new StringBuilder();
+
+            // Quote and candles are independent requests. A quote outage must not
+            // prevent OHLC history from loading and the chart from remaining useful.
             try {
                 JSONObject quote=getJson(BASE+"/XAUUSD?allowStale=false");
                 String state=quote.optString("marketState","unknown");
-                if(!"open".equalsIgnoreCase(state)) throw new IllegalStateException("سوق الذهب مغلق أو لا توجد تسعيرة حية");
-                if(quote.optBoolean("stale",true)) throw new IllegalStateException("تسعيرة XAUUSD قديمة");
+                if(!"open".equalsIgnoreCase(state))
+                    throw new IllegalStateException("سوق الذهب مغلق أو لا توجد تسعيرة حية");
+                if(quote.optBoolean("stale",true))
+                    throw new IllegalStateException("تسعيرة XAUUSD قديمة");
                 double age=quote.optDouble("quoteAgeSeconds",999999);
                 if(age>120) throw new IllegalStateException("آخر سعر أقدم من 120 ثانية");
-                double mid=quote.optDouble("mid",Double.NaN);
-                double bid=quote.optDouble("bid",Double.NaN), ask=quote.optDouble("ask",Double.NaN);
+                mid=quote.optDouble("mid",Double.NaN);
+                bid=quote.optDouble("bid",Double.NaN);
+                ask=quote.optDouble("ask",Double.NaN);
                 if(!finite(mid)||mid<=0||!finite(bid)||!finite(ask)||bid<=0||ask<bid)
                     throw new IllegalStateException("بيانات سعر XAUUSD غير صالحة");
-                long ts=parseIso(quote.optString("timestamp",""));
+                ts=parseIso(quote.optString("timestamp",""));
                 long now=System.currentTimeMillis()/1000L;
-                if(ts<=0||ts>now||now-ts>120) throw new IllegalStateException("توقيت سعر XAUUSD غير حديث");
-                double spread=ask-bid;
-
-                String selected;
+                if(ts<=0||ts>now||now-ts>120)
+                    throw new IllegalStateException("توقيت سعر XAUUSD غير حديث");
+                spread=ask-bid;
                 synchronized(this) {
-                    latestPrice=mid; latestBid=bid; latestAsk=ask; latestSpread=spread; latestTimestamp=ts;
-                    selected=timeframe;
+                    latestPrice=mid; latestBid=bid; latestAsk=ask;
+                    latestSpread=spread; latestTimestamp=ts;
                 }
-                // Signal frames are always refreshed; the selected chart frame is added as needed.
-                String[] frames = selected.equals("M1")||selected.equals("M5")||selected.equals("M15")
-                    ? new String[]{"M1","M5","M15"} : new String[]{"M1","M5","M15",selected};
-                StringBuilder candleErrors=new StringBuilder();
-                for(String frame:frames) {
-                    try {
-                        // Consistent history depth: up to 400 real OHLC candles for every timeframe.
-                        int limit=400;
-                        List<Candle> loaded=fetchBars(frame,limit);
-                        if(!loaded.isEmpty()) synchronized(this) { bars.put(frame,loaded); }
-                    } catch(Exception ex) {
-                        if(candleErrors.length()>0) candleErrors.append(" • ");
-                        candleErrors.append(frame).append(": ").append(ex.getMessage()==null?"فشل التحميل":ex.getMessage());
-                    }
-                }
-                List<Candle> selectedBars;
-                synchronized(this) { selectedBars=new ArrayList<>(bars.containsKey(selected)?bars.get(selected):Collections.emptyList()); }
-                snapshot=new Snapshot(mid,ts,bid,ask,spread,selectedBars,
-                    candleErrors.length()==0 ? "تم تحديث الشموع المطلوبة بنجاح" : "تعذر تحديث بعض الأطر: "+candleErrors);
             } catch(Exception ex) {
-                error=ex.getMessage()==null?"تعذر الاتصال بمصدر Biquote":ex.getMessage();
+                quoteError=ex.getMessage()==null?"تعذر الاتصال بمصدر Biquote":ex.getMessage();
             }
-            final Snapshot result=snapshot; final String failure=error;
+
+            String selected;
+            synchronized(this) { selected=timeframe; }
+            String[] frames = selected.equals("M1")||selected.equals("M5")||selected.equals("M15")
+                ? new String[]{"M1","M5","M15"} : new String[]{"M1","M5","M15",selected};
+            for(String frame:frames) {
+                try {
+                    // Request the provider's maximum rolling history (up to 400 bars).
+                    // Biquote may cap the returned count per timeframe.
+                    List<Candle> loaded=fetchBars(frame,400);
+                    if(!loaded.isEmpty()) synchronized(this) { bars.put(frame,loaded); }
+                    else {
+                        if(candleErrors.length()>0) candleErrors.append(" • ");
+                        candleErrors.append(frame).append(": لا توجد شموع في الاستجابة");
+                    }
+                } catch(Exception ex) {
+                    if(candleErrors.length()>0) candleErrors.append(" • ");
+                    candleErrors.append(frame).append(": ")
+                        .append(ex.getMessage()==null?"فشل التحميل":ex.getMessage());
+                }
+            }
+
+            List<Candle> selectedBars;
+            synchronized(this) {
+                selectedBars=new ArrayList<>(bars.containsKey(selected)?bars.get(selected):Collections.emptyList());
+            }
+            String candleStatus=candleErrors.length()==0
+                ? "تم تحديث الشموع المطلوبة بنجاح"
+                : "تعذر تحديث بعض الأطر: "+candleErrors;
+            if(quoteError!=null) candleStatus += " • السعر: "+quoteError;
+            Snapshot snapshot=new Snapshot(mid,ts,bid,ask,spread,selectedBars,candleStatus,
+                quoteError==null,quoteError);
+
             MAIN.post(() -> {
                 boolean refreshNow;
                 synchronized(XausSpotFeed.this) {
@@ -159,8 +184,8 @@ final class XausSpotFeed {
                     refreshNow=refreshRequested;
                     refreshRequested=false;
                 }
-                if(callback!=null && running) callback.onUpdate(result,failure);
-                if(running) handler.postDelayed(pollTask,refreshNow?0L:(result!=null?POLL_MS:60_000L));
+                if(callback!=null && running) callback.onUpdate(snapshot,quoteError);
+                if(running) handler.postDelayed(pollTask,refreshNow?0L:POLL_MS);
             });
         });
     }
