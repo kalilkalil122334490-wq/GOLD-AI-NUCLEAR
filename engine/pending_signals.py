@@ -89,10 +89,10 @@ def propose_pending_signals(
         ))
 
     if direction == "BUY":
-        add("BUY_STOP", recent_high + buffer, "اختراق أعلى نطاق آخر 19 شمعة؛ ينتظر تأكيد السعر.")
+        add("BUY_STOP", max(recent_high, reference_price) + buffer, "اختراق أعلى نطاق آخر 19 شمعة؛ ينتظر تأكيد السعر.")
         add("BUY_LIMIT", retest_low + volatility * 0.15, "إعادة اختبار منطقة دعم قريبة؛ لا يتفعل قبل وصول السعر.")
     else:
-        add("SELL_STOP", recent_low - buffer, "كسر أسفل نطاق آخر 19 شمعة؛ ينتظر تأكيد السعر.")
+        add("SELL_STOP", min(recent_low, reference_price) - buffer, "كسر أسفل نطاق آخر 19 شمعة؛ ينتظر تأكيد السعر.")
         add("SELL_LIMIT", retest_high - volatility * 0.15, "إعادة اختبار منطقة مقاومة قريبة؛ لا يتفعل قبل وصول السعر.")
     return tuple(candidates)
 
