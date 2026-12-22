@@ -2,7 +2,7 @@ package com.goldainuclear.app;
 
 import java.util.List;
 
-/** Conservative multi-timeframe consensus over locally observed XAUS spot samples. */
+/** Conservative multi-timeframe consensus over provider OHLC bars with strict completeness and continuity checks. */
 final class SampledSignalEngine {
     private static final int REQUIRED_BARS = 35;
 
@@ -26,7 +26,7 @@ final class SampledSignalEngine {
         String diagnostic="شموع OHLC مكتملة متتالية: M1 "+a.validBars+"/35 • M5 "+b.validBars+
             "/35 • M15 "+c.validBars+"/35";
         if (quoteTime<=0 || now-quoteTime>120 || quoteTime>now)
-            return waitFor("سعر XAUS غير حديث أو توقيته غير صالح؛ أوقفنا التوصية.",diagnostic);
+            return waitFor("سعر Biquote غير حديث أو توقيته غير صالح؛ أوقفنا التوصية.",diagnostic);
         if (!a.ready || !b.ready || !c.ready) {
             String reason="سبب الانتظار: "+(!a.ready?"M1: "+a.reason+"؛ ":"")+
                 (!b.ready?"M5: "+b.reason+"؛ ":"")+
