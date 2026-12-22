@@ -1,17 +1,20 @@
-# Android foundation status
+# Android build and integration status
 
-This directory contains the initial native Android application module.
+This is an early native Android client, not a finished trading application.
 
-Implemented in this scaffold:
-- Native Android launch activity and XAUUSD status dashboard.
-- Explicit disconnected state when no verified XM/MT5 feed is configured.
+Implemented:
+- Native Android launch screen branded GOLD AI NUCLEAR.
+- Embedded TradingView XAUUSD reference chart using OANDA as the displayed chart symbol/source.
+- Internet permission and WebView lifecycle/error handling.
 - No fabricated prices, candles, or trade recommendations.
-- Gradle build workflow that produces a debug APK artifact when the build succeeds.
+- CI workflow that compiles and uploads a debug APK artifact.
+- Python engine validation now recognizes M1, M5, M15, M30, H1, H4, and D1 candle intervals.
 
-Not yet implemented or verified:
-- MT5 bridge and authenticated live market data.
-- Live OHLC candlestick chart and streaming updates.
-- Production signal service, news/calendar feed, and push notifications.
-- Device installation and end-to-end testing.
+Not implemented or device-verified:
+- A verified OHLC feed connected to the Android analysis engine.
+- A unified quote/candle source for the header, chart, and signal calculations.
+- Live BUY/SELL and pending-order generation in the Android client.
+- Android signal notifications, economic calendar, and persistent signal history.
+- Installation and end-to-end testing on a physical Android phone.
 
-Do not treat this scaffold APK as a finished trading application.
+The embedded chart is a visual reference only. The app must remain in WAIT until verified market data is connected to the analysis engine. A successful CI build does not prove runtime behavior or trading-signal correctness.
