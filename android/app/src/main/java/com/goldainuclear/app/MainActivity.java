@@ -17,6 +17,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.Executors;
@@ -37,6 +39,8 @@ public class MainActivity extends Activity {
     private String activeSignal = "WAIT";
     private long signalIssuedAt = 0L;
     private String consensusBaseText = "لم يكتمل فحص الأطر بعد.";
+    private TextView pending;
+    private final List<PendingSignalEngine.Signal> pendingSignals = new ArrayList<>();
 
     private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
     private TextView label(String value, int size, boolean bold, int color) {
@@ -86,6 +90,9 @@ public class MainActivity extends Activity {
         root.addView(recommendation);
         consensus = label("لم يكتمل فحص الأطر بعد.", 13, false, 0xFFB8C4D0);
         root.addView(consensus);
+        root.addView(label("التوصيات المعلقة", 18, true, 0xFFFFFFFF));
+        pending = label("لا توجد مستويات معلقة صالحة حالياً.", 13, false, 0xFFB8C4D0);
+        root.addView(pending);
         root.addView(label("صلاحية الإشارة 60 دقيقة تقديرياً عند صدورها، مع وقت تركيا والعدّاد. لا توجد توصية عند نقص البيانات أو تعارضها.", 12, false, 0xFF9AA9B8));
         root.addView(label("التوصيات تنبيهات تحليلية فقط؛ لا ترسل أوامر إلى JustMarkets. السعر مرجعي وقد يختلف عن سعر التنفيذ.", 11, false, 0xFF9AA9B8));
         ScrollView scroll = new ScrollView(this); scroll.addView(root); setContentView(scroll);
@@ -106,6 +113,7 @@ public class MainActivity extends Activity {
                 status.setText("CONNECTED • " + new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(q.timestamp*1000L)) + " UTC");
                 status.setTextColor(0xFF28C89A);
                 source.setText("Indicative source: " + q.source);
+                updatePendingSignals(q.bid, q.ask, System.currentTimeMillis());
             });
         } catch (Exception e) {
             runOnUiThread(() -> { if (alive) { status.setText("FEED UNAVAILABLE • no fabricated price"); status.setTextColor(0xFFFF6577); } });
@@ -134,8 +142,29 @@ public class MainActivity extends Activity {
 
     private void refreshConsensus() {
         MultiTimeframeAnalysis.Result result = MultiTimeframeAnalysis.analyze();
+        boolean directionChanged = !result.direction.equals(activeSignal);
+        List<PendingSignalEngine.Signal> proposed = new ArrayList<>();
+        if (("BUY".equals(result.direction) || "SELL".equals(result.direction)) &&
+                (directionChanged || pendingSignals.isEmpty())) {
+            try {
+                BiquoteClient.Quote q = BiquoteClient.quote();
+                List<BiquoteClient.Bar> m15 = BiquoteClient.candles("M15");
+                proposed = PendingSignalEngine.propose(m15, result.direction, q.mid(),
+                        System.currentTimeMillis());
+            } catch (Exception ignored) {
+                // No pending setup is shown when its own fresh quote/candles are unavailable.
+            }
+        }
+        final List<PendingSignalEngine.Signal> nextPending = proposed;
+        final boolean replacePending = directionChanged ||
+                (("BUY".equals(result.direction) || "SELL".equals(result.direction)) && pendingSignals.isEmpty());
         runOnUiThread(() -> {
             if (!alive) return;
+            if (replacePending) {
+                pendingSignals.clear();
+                pendingSignals.addAll(nextPending);
+                renderPendingSignals();
+            }
             consensusBaseText = result.display() + "\n" + result.reason;
             consensus.setText(consensusBaseText);
             if (!result.direction.equals(activeSignal)) {
@@ -152,6 +181,31 @@ public class MainActivity extends Activity {
                     "SELL".equals(result.direction) ? 0xFFFF6577 : 0xFFFFD166);
             updateSignalCard();
         });
+    }
+
+    private void updatePendingSignals(double bid, double ask, long now) {
+        for (PendingSignalEngine.Signal signal : pendingSignals) {
+            if (PendingSignalEngine.update(signal, bid, ask, now)) {
+                postSignalNotification(signal.type + " activated",
+                        "تم تفعيل المستوى التحليلي عند " + String.format(Locale.US, "%.2f", signal.entry));
+            }
+        }
+        renderPendingSignals();
+    }
+
+    private void renderPendingSignals() {
+        if (pending == null) return;
+        if (pendingSignals.isEmpty()) {
+            pending.setText("لا توجد مستويات معلقة صالحة حالياً؛ لن يتم اختراع دخول.");
+            return;
+        }
+        StringBuilder text = new StringBuilder();
+        long now = System.currentTimeMillis();
+        for (PendingSignalEngine.Signal signal : pendingSignals) {
+            if (text.length() > 0) text.append("\n\n");
+            text.append(signal.display(now));
+        }
+        pending.setText(text.toString());
     }
 
     private void updateSignalCard() {
