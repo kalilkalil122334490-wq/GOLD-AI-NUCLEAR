@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
         button.setOnClickListener(v -> {
             if (interval.equals(selectedTimeframe)) return;
             selectedTimeframe = interval;
-            feedStatus.setText("Loading TradingView XAUUSD Spot • " + label + "…");
+            feedStatus.setText("جارٍ تحميل شارت الذهب XAUUSD • " + label + "…");
             loadSpotChart();
         });
         root.addView(button, new LinearLayout.LayoutParams(0, dp(46), 1f));
@@ -80,7 +80,7 @@ public class MainActivity extends Activity {
             + "</head><body><div id='tv_chart'></div>"
             + "<script src='https://s3.tradingview.com/tv.js'></script><script>"
             + "new TradingView.widget({autosize:true,symbol:'FX_IDC:XAUUSD',interval:'" + selectedTimeframe
-            + "',timezone:'Europe/Istanbul',theme:'light',style:'1',locale:'en',enable_publishing:false,"
+            + "',timezone:'Europe/Istanbul',theme:'light',style:'1',locale:'ar',enable_publishing:false,"
             + "hide_top_toolbar:false,hide_legend:false,save_image:false,allow_symbol_change:false,"
             + "container_id:'tv_chart'});"
             + "</script></body></html>";
@@ -101,9 +101,9 @@ public class MainActivity extends Activity {
         TextView title = text("GOLD AI NUCLEAR", 23, true);
         title.setTextColor(0xFF10243A);
         root.addView(title);
-        root.addView(text("XAUUSD SPOT • Independent TradingView chart", 14, true));
+        root.addView(text("الذهب الفوري XAUUSD • شارت مباشر من TradingView", 14, true));
         section(root, "LIVE GOLD PRICE", "The current provider quote is displayed inside the live chart below. A separate verified quote feed is not connected, so this app will not copy or invent a price here.");
-        feedStatus = text("Connecting to TradingView spot chart…", 11, false);
+        feedStatus = text("جارٍ الاتصال بشارت الذهب الفوري…", 11, false);
         root.addView(feedStatus);
 
         LinearLayout row1 = new LinearLayout(this);
@@ -135,18 +135,18 @@ public class MainActivity extends Activity {
                     android.webkit.WebResourceError error) {
                 if (request.isForMainFrame()) {
                     pageLoaded = false;
-                    feedStatus.setText("CHART LOAD ERROR • Check internet connection or provider availability");
+                    feedStatus.setText("خطأ في تحميل الشارت • تحقق من الإنترنت أو توفر مزود البيانات");
                 }
             }
         });
         root.addView(chartWebView, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(430)));
 
-        section(root, "CONSENSUS SIGNAL • WAIT", "BUY / SELL are withheld until fresh verified OHLC data reaches the analysis engine. The live chart remains visual-only.");
-        section(root, "LIVE RECOMMENDATIONS", "BUY NOW / SELL NOW will include entry, stop, TP1-TP3, confidence, Istanbul issue time and expiry after data validation.");
-        section(root, "PENDING RECOMMENDATIONS", "BUY LIMIT • SELL LIMIT • BUY STOP • SELL STOP\nEach setup will show its trigger, entry, stop-loss, targets, invalidation and expiry. Recommendations only; no broker orders.");
-        root.addView(text("20 SPECIALIST ANALYSTS", 17, true));
-        String[] analysts = { "1. Multi-timeframe trend", "2. EMA structure", "3. RSI momentum", "4. MACD momentum", "5. ADX trend strength", "6. ATR volatility", "7. Bollinger compression", "8. Stochastic timing", "9. Williams %R", "10. CCI momentum", "11. Support and resistance", "12. Fibonacci structure", "13. Candlestick patterns", "14. Breakout confirmation", "15. False-breakout / liquidity trap", "16. Supply and demand zones", "17. Market regime", "18. Risk/reward auditor", "19. Economic-news risk", "20. Trade-memory reviewer" };
+        section(root, "التوصية الإجماعية • انتظار", "لن نصدر شراء أو بيع قبل وصول بيانات شموع موثوقة وحديثة إلى محرك التحليل. الشارت المباشر للعرض حالياً.");
+        section(root, "التوصيات الفورية", "ستتضمن توصيات الشراء أو البيع: سعر الدخول، وقف الخسارة، ثلاثة أهداف، قوة الإشارة، توقيت إسطنبول ومدة الصلاحية بعد التحقق من البيانات.");
+        section(root, "التوصيات المعلقة", "BUY LIMIT • SELL LIMIT • BUY STOP • SELL STOP\nEach setup will show its trigger, entry, stop-loss, targets, invalidation and expiry. Recommendations only; no broker orders.");
+        root.addView(text("20 محللاً متخصصاً", 17, true));
+        String[] analysts = { "1. اتجاه الأطر الزمنية المتعددة", "2. المتوسطات المتحركة EMA", "3. مؤشر القوة النسبية RSI", "4. زخم MACD", "5. قوة الاتجاه ADX", "6. التذبذب ATR", "7. نطاقات بولينجر", "8. مؤشر Stochastic", "9. مؤشر Williams %R", "10. زخم CCI", "11. الدعم والمقاومة", "12. مستويات فيبوناتشي", "13. نماذج الشموع اليابانية", "14. تأكيد الاختراق", "15. الاختراق الكاذب / مصيدة السيولة", "16. مناطق العرض والطلب", "17. حالة السوق", "18. تقييم المخاطرة والعائد", "19. مخاطر الأخبار الاقتصادية", "20. مراجعة سجل الصفقات" };
         StringBuilder analystStatus = new StringBuilder();
         for (String analyst : analysts) {
             if (analystStatus.length() > 0) analystStatus.append("\\n");
@@ -154,20 +154,20 @@ public class MainActivity extends Activity {
         }
         section(root, "ANALYST STATUS • 20 SPECIALISTS", analystStatus.toString()
             + "\\nAll specialists remain inactive until fresh, verified XAUUSD OHLC candles are connected.");
-        section(root, "ECONOMIC NEWS RADAR", "News feed is not connected yet. USD, Federal Reserve, inflation and employment events need timestamped sources before alerts can be enabled.");
-        section(root, "TRADE MANAGEMENT", "Open and pending recommendations will be rechecked only after a validated market feed is connected. No prices or trade states are invented.");
+        section(root, "رادار الأخبار الاقتصادية", "مصدر الأخبار غير متصل حالياً. يلزم ربط أخبار الدولار والفيدرالي والتضخم والوظائف بمواعيد موثوقة قبل تفعيل التنبيهات.");
+        section(root, "إدارة الصفقات", "Open and pending recommendations will be rechecked only after a validated market feed is connected. No prices or trade states are invented.");
         Button refreshTrades = new Button(this);
-        refreshTrades.setText("UPDATE / RECHECK TRADES");
+        refreshTrades.setText("تحديث / إعادة فحص الصفقات");
         refreshTrades.setAllCaps(false);
         refreshTrades.setOnClickListener(v -> {
-            if (!pageLoaded) { tradeRefreshStatus.setText("Chart page is not loaded. Trade recheck unavailable."); return; }
-            tradeRefreshStatus.setText("Recheck blocked: no verified OHLC feed. Existing trade records are unchanged.");
-            Toast.makeText(this, "No verified OHLC feed - no trade update made", Toast.LENGTH_LONG).show();
+            if (!pageLoaded) { tradeRefreshStatus.setText("لم يكتمل تحميل الشارت. لا يمكن إعادة فحص الصفقات."); return; }
+            tradeRefreshStatus.setText("تعذرت إعادة الفحص: لا يوجد مصدر شموع موثوق. لم تتغير سجلات الصفقات.");
+            Toast.makeText(this, "لا يوجد مصدر شموع موثوق؛ لم يتم تحديث الصفقات", Toast.LENGTH_LONG).show();
         });
         root.addView(refreshTrades, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
-        tradeRefreshStatus = text("Trade recheck: waiting for a verified data feed.", 12, false);
+        tradeRefreshStatus = text("حالة فحص الصفقات: بانتظار مصدر بيانات موثوق.", 12, false);
         root.addView(tradeRefreshStatus);
-        section(root, "DATA SOURCE", "Symbol: FX_IDC:XAUUSD (spot gold chart), independent of your JustMarkets account. Quote availability is controlled by TradingView. The embedded chart is not a broker execution price or an OHLC feed for automated analysis.");
+        section(root, "مصدر البيانات", "Symbol: FX_IDC:XAUUSD (spot gold chart), independent of your JustMarkets account. Quote availability is controlled by TradingView. The embedded chart is not a broker execution price or an OHLC feed for automated analysis.");
 
         scroll.addView(root);
         setContentView(scroll);
