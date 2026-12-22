@@ -88,3 +88,18 @@ The first indicator module currently implements SMA, Bollinger Bands, MACD, Stoc
 - Treat Fibonacci as contextual levels, not standalone buy/sell triggers. Require price-action confirmation and evaluate confluence with structure, support/resistance, volatility, trend, liquidity and risk.
 - Test anchor selection, direction, zero-range swings, missing candles, timeframe boundaries and non-repainting behavior.
 
+
+## 12. Dedicated live candlestick chart screen
+
+The Android app must include a full-screen, dedicated XAUUSD live chart (not a static preview or a chart embedded only in the dashboard).
+
+- Render real OHLC candlesticks from the verified MT5 market-data adapter. Update the active candle from incoming ticks and close it only at the timeframe boundary.
+- Provide timeframe controls: M1, M5, M15, M30, H1 and H4. Show the selected timeframe, bid, ask, spread, data source, last-update time and connection state.
+- Draw confirmed support and resistance as clearly labeled horizontal zones, not misleading single-pixel predictions. Show each level's timeframe, strength/evidence and whether price has tested or broken it.
+- Draw confirmed trendlines and channels from confirmed swing points. Distinguish provisional/developing lines from confirmed lines and never silently repaint past annotations.
+- Include optional overlays for EMA/SMA, Fibonacci retracements/extensions, swing highs/lows, chart patterns and liquidity/equal-high-low zones. Every overlay must be independently toggleable and have an explanation.
+- Tapping a drawing opens its details: calculation method, anchor candles/prices, timeframe, creation/update time and invalidation condition. Allow users to hide/reset drawings without changing the underlying analysis.
+- Support pinch zoom, drag/pan, crosshair with OHLC/time readout, auto-scroll to latest candle and a manual return-to-live control.
+- Show explicit loading, no-data, stale-data, disconnected and market-closed states. Never draw fabricated candles or silently fall back to demo data.
+- The chart must remain readable on small Android screens and support portrait and landscape layouts.
+- Add automated tests for candle aggregation/update, timeframe boundaries, drawing anchors, support/resistance zones, trendline confirmation, reconnect/gap handling and stale-feed display.
