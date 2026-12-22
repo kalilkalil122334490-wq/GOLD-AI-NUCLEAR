@@ -354,7 +354,9 @@ public class MainActivity extends Activity {
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
         section(signalsScreen,"التوصيات المعلقة","لن ننشئ BUY LIMIT أو SELL LIMIT أو BUY STOP أو SELL STOP قبل تفعيل سجل بيانات موثوق وآلية صلاحية ومتابعة. لا توجد أوامر حقيقية على JustMarkets.");
-        newsView=text("جارٍ جلب عناوين الأخبار الاقتصادية المجانية…",13,false);\n        section(signalsScreen,"تأكيد الأخبار الاقتصادية","عناوين RSS من Kitco وFederal Reserve وBLS. تحليل الميل بالكلمات مفتاحي وتقريبي، وليس قراءة خبرية عميقة أو توصية مستقلة.");\n        signalsScreen.addView(newsView);
+        newsView=text("جارٍ جلب عناوين الأخبار الاقتصادية المجانية…",13,false);
+        section(signalsScreen,"تأكيد الأخبار الاقتصادية","عناوين RSS من Kitco وFederal Reserve وBLS. تحليل الميل بالكلمات مفتاحي وتقريبي، وليس قراءة خبرية عميقة أو توصية مستقلة.");
+        signalsScreen.addView(newsView);
         Button refresh=new Button(this);refresh.setText("تحديث / إعادة فحص التوصيات");refresh.setAllCaps(false);
         refresh.setOnClickListener(v->{updateSignal();tradeRefreshStatus.setText("تمت إعادة فحص الحالة من آخر شموع OHLC محفوظة فقط؛ لم تُنشأ صفقة جديدة.");});
         signalsScreen.addView(refresh,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(50)));
