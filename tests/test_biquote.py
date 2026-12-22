@@ -57,6 +57,36 @@ class BiquoteClientTests(unittest.TestCase):
         with self.assertRaisesRegex(BiquoteError, "No M5 OHLC bars"):
             BiquoteClient().candles("M5", 10)
 
+    @patch("engine.biquote.urlopen")
+    def test_rejects_invalid_ohlc_range(self, mocked):
+        mocked.return_value = FakeResponse({
+            "bars": [
+                {"openTime": "2026-12-22T08:00:00Z", "open": 2, "high": 1,
+                 "low": 0.5, "close": 2, "tickVolume": 10}
+            ]
+        })
+        with self.assertRaisesRegex(BiquoteError, "Invalid M1 OHLC candle"):
+            BiquoteClient().candles("M1", 1)
+
+    @patch("engine.biquote.urlopen")
+    def test_rejects_duplicate_candle_timestamps(self, mocked):
+        bar = {"openTime": "2026-12-22T08:00:00Z", "open": 2, "high": 3,
+               "low": 1, "close": 2.5, "tickVolume": 10}
+        mocked.return_value = FakeResponse({"bars": [bar, bar]})
+        with self.assertRaisesRegex(BiquoteError, "duplicate timestamps"):
+            BiquoteClient().candles("M1", 2)
+
+    @patch("engine.biquote.urlopen")
+    def test_rejects_misaligned_timeframe_timestamp(self, mocked):
+        mocked.return_value = FakeResponse({
+            "bars": [
+                {"openTime": "2026-12-22T08:01:30Z", "open": 2, "high": 3,
+                 "low": 1, "close": 2.5, "tickVolume": 10}
+            ]
+        })
+        with self.assertRaisesRegex(BiquoteError, "not aligned"):
+            BiquoteClient().candles("M1", 1)
+
     def test_rejects_unknown_timeframe(self):
         with self.assertRaises(ValueError):
             BiquoteClient().candles("W1")
