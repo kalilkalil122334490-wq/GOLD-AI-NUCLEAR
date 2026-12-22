@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
  * pass freshness/OHLC checks. It is not a JustMarkets quote.
  */
 final class YahooGoldFeed {
-    private static final String SYMBOL = "XAUUSD=X";
+    private static final String SYMBOL = "GC=F";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -50,7 +50,7 @@ final class YahooGoldFeed {
             this.lastPrice = lastPrice;
             this.quoteTimestamp = quoteTimestamp;
             this.candles = candles;
-            this.source = "Yahoo Finance • XAUUSD=X (indicative)";
+            this.source = "Yahoo Finance • GC=F COMEX gold futures proxy (indicative; not spot XAUUSD)";
         }
     }
 
