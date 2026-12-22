@@ -1,17 +1,24 @@
-# Android foundation status
+# Android integration status
 
-This directory contains the initial native Android application module.
+The initial native Android scaffold has been extended on the
+`biquote-xauusd-integration` branch.
 
-Implemented in this scaffold:
-- Native Android launch activity and XAUUSD status dashboard.
-- Explicit disconnected state when no verified XM/MT5 feed is configured.
-- No fabricated prices, candles, or trade recommendations.
-- Gradle build workflow that produces a debug APK artifact when the build succeeds.
+## Added in this branch
+- Public Biquote XAUUSD REST quote client (no API key).
+- Bid, ask, midpoint, quote timestamp and upstream feed source display.
+- Native candlestick chart view.
+- Timeframe selector for M1, M5, M15, M30, H1, H4 and D1.
+- Quote refresh polling and OHLC refresh polling.
+- Explicit indicative-feed disclosure; this is not a verified JustMarkets execution quote.
+- Python provider adapter, seven-timeframe mapping, mocked unit tests and a live-feed smoke-check workflow.
 
-Not yet implemented or verified:
-- MT5 bridge and authenticated live market data.
-- Live OHLC candlestick chart and streaming updates.
-- Production signal service, news/calendar feed, and push notifications.
-- Device installation and end-to-end testing.
+## Not yet verified or complete
+- Live quote/OHLC endpoint smoke check has not yet passed end-to-end.
+- Android build for this branch and installation on a physical phone are not yet confirmed.
+- SignalR/WebSocket streaming is not yet wired into the Android UI; the current UI polls REST.
+- Production multi-timeframe recommendation engine is not yet connected to the Android screen.
+- Support/resistance overlays, trendlines, Fibonacci drawings and pattern labels are not yet rendered in the Android chart.
+- News/calendar and Android notifications are not yet implemented.
+- No JustMarkets account execution or broker authentication is connected.
 
-Do not treat this scaffold APK as a finished trading application.
+Do not treat this branch as a finished trading application or use it as an execution signal source.
