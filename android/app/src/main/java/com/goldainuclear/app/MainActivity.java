@@ -5,222 +5,139 @@ import android.os.Bundle;
 import android.graphics.Typeface;
 import android.view.ViewGroup;
 import android.view.Gravity;
-import android.view.View;
-import android.webkit.WebChromeClient;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 
-/**
- * Independent XAUUSD spot chart powered by TradingView's public chart widget.
- * This is a visual chart integration, not an OHLC API; automated signals remain disabled.
- */
+/** Android XAUUSD spot dashboard. Uses locally sampled free spot quotes, not broker execution data. */
 public class MainActivity extends Activity {
-    private TextView feedStatus;
-    private WebView chartWebView;
-    private String selectedTimeframe = "1";
-    private boolean pageLoaded = false;
+    private XausSpotFeed feed;
+    private CandlestickChartView chart;
+    private TextView priceView, feedStatus, signalView, signalDetails, analystView;
     private TextView tradeRefreshStatus;
+    private String selectedTimeframe="M1";
+    private double latestPrice=Double.NaN;
+    private long latestQuoteTime=0;
+    private boolean hasLiveQuote=false;
 
-    private int dp(float value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+    private TextView text(String value,int size,boolean bold){
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(0xFF17212B);
+        t.setTextDirection(android.view.View.TEXT_DIRECTION_FIRST_STRONG_RTL);t.setGravity(Gravity.RIGHT);
+        if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        t.setPadding(dp(12),dp(8),dp(12),dp(8));
+        t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        t.setLineSpacing(dp(2),1f);return t;
     }
-
-    private TextView text(String value, int size, boolean bold) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextSize(size);
-        view.setTextColor(0xFF17212B);
-        view.setTextDirection(android.view.View.TEXT_DIRECTION_FIRST_STRONG_RTL);
-        view.setGravity(Gravity.RIGHT);
-        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        view.setPadding(dp(12), dp(9), dp(12), dp(9));
-        // Force text to the available screen width so long descriptions wrap on phones.
-        view.setLayoutParams(new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        view.setLineSpacing(dp(2), 1.0f);
-        view.setIncludeFontPadding(true);
-        return view;
+    private void section(LinearLayout root,String heading,String detail){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setBackgroundColor(0xFFF1F5F8);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(0,dp(6),0,dp(6));card.setLayoutParams(p);
+        card.addView(text(heading,16,true));card.addView(text(detail,13,false));root.addView(card);
     }
-
-    private void section(LinearLayout root, String heading, String detail) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(0xFFF1F5F8);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(0, dp(6), 0, dp(6));
-        card.setLayoutParams(params);
-        card.addView(text(heading, 16, true));
-        card.addView(text(detail, 13, false));
-        root.addView(card);
+    private void setTimeframe(String tf){
+        selectedTimeframe=tf;
+        feedStatus.setText("جارٍ عرض عينات الذهب • "+tf);
+        feed.setTimeframe(tf);
+        refreshChartFromStore();
     }
-
-    private void chooseTimeframe(LinearLayout root, String label, String interval) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setAllCaps(false);
-        button.setTextSize(12);
-        button.setMinHeight(dp(42));
-        button.setOnClickListener(v -> {
-            if (interval.equals(selectedTimeframe)) return;
-            selectedTimeframe = interval;
-            feedStatus.setText("جارٍ تحميل شارت الذهب XAUUSD • " + label + "…");
-            loadSpotChart();
-        });
-        root.addView(button, new LinearLayout.LayoutParams(0, dp(46), 1f));
+    private void addTimeframe(LinearLayout row,String label,String tf){
+        Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(12);
+        row.addView(b,new LinearLayout.LayoutParams(0,dp(46),1f));
+        b.setOnClickListener(v->setTimeframe(tf));
     }
-
-    private void loadSpotChart() {
-        if (chartWebView == null) return;
-        pageLoaded = false;
-        String html = "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1'>"
-            + "<style>html,body,#tv_chart{margin:0;width:100%;height:100%;overflow:hidden;background:#fff}</style>"
-            + "</head><body><div id='tv_chart'></div>"
-            + "<script src='https://s3.tradingview.com/tv.js'></script><script>"
-            + "new TradingView.widget({autosize:true,symbol:'FX_IDC:XAUUSD',interval:'" + selectedTimeframe
-            + "',timezone:'Europe/Istanbul',theme:'light',style:'1',locale:'ar',enable_publishing:false,"
-            + "hide_top_toolbar:false,hide_legend:false,save_image:false,allow_symbol_change:false,"
-            + "container_id:'tv_chart'});"
-            + "</script></body></html>";
-        chartWebView.loadDataWithBaseURL("https://www.tradingview.com", html, "text/html", "UTF-8", null);
+    private String localTime(long seconds){
+        SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.getDefault());
+        f.setTimeZone(TimeZone.getTimeZone("Europe/Istanbul"));return f.format(new Date(seconds*1000L))+" بتوقيت تركيا";
     }
+    private void refreshChartFromStore(){
+        if(feed==null)return;
+        java.util.List<XausSpotFeed.Candle> candles=feed.getCandles(selectedTimeframe);
+        if(chart!=null)chart.setMarketData(candles,hasLiveQuote?latestPrice:Double.NaN);
+    }
+    private void updateSignal(){
+        if(feed==null||signalView==null)return;
+        SampledSignalEngine.Result r=SampledSignalEngine.consensus(
+            feed.getCandles("M1"),feed.getCandles("M5"),feed.getCandles("M15"),latestPrice,latestQuoteTime);
+        signalView.setText("التوصية الحالية: "+r.direction+(r.direction.equals("WAIT")?"":" • قوة "+Math.round(r.confidence*100)+"%"));
+        if(!r.direction.equals("WAIT")){
+            signalDetails.setText(r.detail+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
+                +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
+                +"\nوقت الإصدار: "+localTime(latestQuoteTime)
+                +"\nتنبيه: هذه مستويات مبنية على عينات سعر مرصودة وليست شموع وسيط كاملة.");
+        }else signalDetails.setText(r.detail+"\nلا توجد توصية صالحة حالياً.");
+    }
+    private String fmt(double v){return String.format(Locale.US,"%.2f",v);}
 
-    @Override public void onCreate(Bundle state) {
+    @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        getWindow().setStatusBarColor(0xFF101C2B);
-        getWindow().setNavigationBarColor(0xFF101C2B);
+        getWindow().setStatusBarColor(0xFF101C2B);getWindow().setNavigationBarColor(0xFF101C2B);
+        feed=new XausSpotFeed(this);
+        LinearLayout app=new LinearLayout(this);app.setOrientation(LinearLayout.VERTICAL);
+        app.setBackgroundColor(0xFFFFFFFF);app.setPadding(dp(10),dp(6),dp(10),dp(8));
+        app.addView(text("GOLD AI NUCLEAR",23,true));
+        app.addView(text("تحليل الذهب الفوري XAUUSD • مصدر مجاني XAUS",14,true));
+        LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
+        Button chartTab=new Button(this);chartTab.setText("الشارت");chartTab.setAllCaps(false);
+        Button signalsTab=new Button(this);signalsTab.setText("شاشة التوصيات");signalsTab.setAllCaps(false);
+        tabs.addView(chartTab,new LinearLayout.LayoutParams(0,dp(48),1f));
+        tabs.addView(signalsTab,new LinearLayout.LayoutParams(0,dp(48),1f));app.addView(tabs);
 
-        LinearLayout app = new LinearLayout(this);
-        app.setOrientation(LinearLayout.VERTICAL);
-        app.setBackgroundColor(0xFFFFFFFF);
-        app.setPadding(dp(10), dp(6), dp(10), dp(8));
-
-        TextView title = text("GOLD AI NUCLEAR", 23, true);
-        title.setTextColor(0xFF10243A);
-        app.addView(title);
-        app.addView(text("تحليل الذهب الفوري XAUUSD", 14, true));
-
-        LinearLayout tabs = new LinearLayout(this);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        Button chartTab = new Button(this);
-        chartTab.setText("الشارت");
-        chartTab.setAllCaps(false);
-        Button signalsTab = new Button(this);
-        signalsTab.setText("شاشة التوصيات");
-        signalsTab.setAllCaps(false);
-        tabs.addView(chartTab, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        tabs.addView(signalsTab, new LinearLayout.LayoutParams(0, dp(48), 1f));
-        app.addView(tabs);
-
-        ScrollView chartScroll = new ScrollView(this);
-        LinearLayout chartScreen = new LinearLayout(this);
-        chartScreen.setOrientation(LinearLayout.VERTICAL);
-        chartScreen.setPadding(0, dp(4), 0, dp(12));
-        chartScreen.addView(text("الذهب الفوري XAUUSD • شارت مباشر من TradingView", 14, true));
-        section(chartScreen, "السعر المباشر", "السعر الحالي يظهر داخل الشارت من مزود TradingView. لا يوجد حالياً مصدر مستقل موثوق للسعر والشموع، لذلك لن نعرض سعراً منسوخاً أو مخمّناً.");
-        feedStatus = text("جارٍ الاتصال بشارت الذهب الفوري…", 11, false);
-        chartScreen.addView(feedStatus);
-
-        LinearLayout row1 = new LinearLayout(this);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        chooseTimeframe(row1, "M1", "1");
-        chooseTimeframe(row1, "M5", "5");
-        chooseTimeframe(row1, "M15", "15");
-        chooseTimeframe(row1, "M30", "30");
+        ScrollView chartScroll=new ScrollView(this);
+        LinearLayout chartScreen=new LinearLayout(this);chartScreen.setOrientation(LinearLayout.VERTICAL);
+        chartScreen.setPadding(0,dp(4),0,dp(12));
+        priceView=text("XAU/USD: بانتظار أول سعر موثوق…",22,true);chartScreen.addView(priceView);
+        feedStatus=text("الاتصال بمصدر السعر المجاني…",12,false);chartScreen.addView(feedStatus);
+        LinearLayout row1=new LinearLayout(this);row1.setOrientation(LinearLayout.HORIZONTAL);
+        addTimeframe(row1,"M1","M1");addTimeframe(row1,"M5","M5");addTimeframe(row1,"M15","M15");addTimeframe(row1,"M30","M30");
         chartScreen.addView(row1);
-        LinearLayout row2 = new LinearLayout(this);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
-        chooseTimeframe(row2, "H1", "60");
-        chooseTimeframe(row2, "H4", "240");
-        chooseTimeframe(row2, "D1", "D");
-        chartScreen.addView(row2);
-
-        chartWebView = new WebView(this);
-        chartWebView.getSettings().setJavaScriptEnabled(true);
-        chartWebView.getSettings().setDomStorageEnabled(true);
-        chartWebView.getSettings().setLoadsImagesAutomatically(true);
-        chartWebView.setWebChromeClient(new WebChromeClient());
-        chartWebView.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView view, String url) {
-                pageLoaded = true;
-                feedStatus.setText("تم تحميل صفحة الشارت • FX_IDC:XAUUSD Spot • " + selectedTimeframe
-                    + " • هذا لا يؤكد وصول بيانات السعر أو الشموع. خطوط التحليل تنتظر مصدر OHLC موثوق.");
-            }
-            @Override public void onReceivedError(WebView view, WebResourceRequest request,
-                    android.webkit.WebResourceError error) {
-                if (request.isForMainFrame()) {
-                    pageLoaded = false;
-                    feedStatus.setText("تعذر تحميل الشارت • تحقق من الإنترنت أو توفر مزود البيانات");
-                }
-            }
-        });
-        chartScreen.addView(chartWebView, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(430)));
+        LinearLayout row2=new LinearLayout(this);row2.setOrientation(LinearLayout.HORIZONTAL);
+        addTimeframe(row2,"H1","H1");addTimeframe(row2,"H4","H4");addTimeframe(row2,"D1","D1");chartScreen.addView(row2);
+        chart=new CandlestickChartView(this);
+        chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(430)));
+        section(chartScreen,"ملاحظة مصدر البيانات","XAUS يوفر سعر XAU/USD مجاناً كل نحو 30 ثانية. الشموع هنا تُبنى محلياً من عينات السعر منذ بدء الاستخدام؛ القمم والقيعان هي القيم المرصودة بين العينات وليست OHLC كاملة من الوسيط. المصدر مستقل عن JustMarkets.");
         chartScroll.addView(chartScreen);
 
-        ScrollView signalsScroll = new ScrollView(this);
-        LinearLayout signalsScreen = new LinearLayout(this);
-        signalsScreen.setOrientation(LinearLayout.VERTICAL);
-        signalsScreen.setPadding(0, dp(4), 0, dp(12));
-        section(signalsScreen, "التوصية الإجماعية • انتظار", "حالة التوصية الآن: انتظار. لن نصدر شراء أو بيع قبل وصول بيانات شموع XAUUSD موثوقة وحديثة إلى محرك التحليل.");
-        section(signalsScreen, "التوصيات الفورية", "عند تفعيل مصدر البيانات ستظهر هنا توصيات BUY أو SELL مع سعر الدخول ووقف الخسارة والأهداف الثلاثة وقوة الإشارة وتوقيت إسطنبول ومدة الصلاحية والعد التنازلي.");
-        section(signalsScreen, "التوصيات المعلقة", "ستظهر هنا أوامر مقترحة BUY LIMIT وSELL LIMIT وBUY STOP وSELL STOP، مع سعر التفعيل والدخول ووقف الخسارة والأهداف والإلغاء ووقت الانتهاء. هذه توصيات فقط ولا تنفذ أوامر على حساب الوسيط.");
-        signalsScreen.addView(text("لجنة التحليل • 20 محللاً متخصصاً", 17, true));
-        String[] analysts = { "1. اتجاه الأطر الزمنية المتعددة", "2. المتوسطات المتحركة EMA", "3. مؤشر القوة النسبية RSI", "4. زخم MACD", "5. قوة الاتجاه ADX", "6. التذبذب ATR", "7. نطاقات بولينجر", "8. مؤشر Stochastic", "9. مؤشر Williams %R", "10. زخم CCI", "11. الدعم والمقاومة", "12. مستويات فيبوناتشي", "13. نماذج الشموع اليابانية", "14. تأكيد الاختراق", "15. الاختراق الكاذب / مصيدة السيولة", "16. مناطق العرض والطلب", "17. حالة السوق", "18. تقييم المخاطرة والعائد", "19. مخاطر الأخبار الاقتصادية", "20. مراجعة سجل الصفقات" };
-        StringBuilder analystStatus = new StringBuilder();
-        for (String analyst : analysts) {
-            if (analystStatus.length() > 0) analystStatus.append("\n");
-            analystStatus.append(analyst).append("  —  بانتظار البيانات");
-        }
-        section(signalsScreen, "حالة المحللين", analystStatus.toString()
-            + "\nلن يبدأ التحليل قبل ربط شموع XAUUSD حديثة وموثوقة.");
-        section(signalsScreen, "رادار الأخبار الاقتصادية", "مصدر الأخبار غير متصل حالياً. لن نعرض تنبيهات أخبار غير متحققة.");
-        section(signalsScreen, "إدارة الصفقات", "ستظهر هنا التوصيات النشطة والمعلقة والمفعّلة والمنتهية وسجل النتائج بعد ربط مصدر سوق موثوق. لا توجد صفقات حقيقية مسجلة حالياً.");
-        Button refreshTrades = new Button(this);
-        refreshTrades.setText("تحديث / إعادة فحص الصفقات");
-        refreshTrades.setAllCaps(false);
-        refreshTrades.setOnClickListener(v -> {
-            if (!pageLoaded) { tradeRefreshStatus.setText("لم يكتمل تحميل الشارت. لا يمكن إعادة فحص الصفقات."); return; }
-            tradeRefreshStatus.setText("تعذرت إعادة الفحص: لا يوجد مصدر شموع موثوق. لم تتغير سجلات الصفقات.");
-            Toast.makeText(this, "لا يوجد مصدر شموع موثوق؛ لم يتم تحديث الصفقات", Toast.LENGTH_LONG).show();
-        });
-        signalsScreen.addView(refreshTrades, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
-        tradeRefreshStatus = text("حالة فحص الصفقات: بانتظار مصدر بيانات موثوق.", 12, false);
-        signalsScreen.addView(tradeRefreshStatus);
-        section(signalsScreen, "مصدر البيانات", "الشارت FX_IDC:XAUUSD للذهب الفوري ومستقل عن حساب JustMarkets. الشارت للعرض فقط وليس مصدراً لشموع OHLC التي يحتاجها محرك التوصيات.");
+        ScrollView signalsScroll=new ScrollView(this);
+        LinearLayout signalsScreen=new LinearLayout(this);signalsScreen.setOrientation(LinearLayout.VERTICAL);
+        signalsScreen.setPadding(0,dp(4),0,dp(12));
+        signalView=text("التوصية الحالية: WAIT",20,true);signalsScreen.addView(signalView);
+        signalDetails=text("نجمع عينات السعر. لا نعرض توصية قبل اكتمال بيانات كافية.",13,false);signalsScreen.addView(signalDetails);
+        section(signalsScreen,"شروط التوصية","يُشترط توفر 35 شمعة مرصودة على الأقل لكل من M1 وM5 وM15، وحداثة السعر، وتوافق اتجاه الأطر الثلاثة. عند التعارض تكون النتيجة WAIT.");
+        analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
+        signalsScreen.addView(analystView);
+        section(signalsScreen,"التوصيات المعلقة","لن ننشئ BUY LIMIT أو SELL LIMIT أو BUY STOP أو SELL STOP قبل تفعيل سجل بيانات موثوق وآلية صلاحية ومتابعة. لا توجد أوامر حقيقية على JustMarkets.");
+        section(signalsScreen,"الأخبار الاقتصادية","مصدر أخبار موثوق غير مربوط حالياً؛ لا نعرض أخباراً أو تنبيهات مخمّنة.");
+        Button refresh=new Button(this);refresh.setText("تحديث / إعادة فحص التوصيات");refresh.setAllCaps(false);
+        refresh.setOnClickListener(v->{updateSignal();tradeRefreshStatus.setText("تمت إعادة حساب الحالة من آخر عينات محفوظة فقط؛ لم تُنشأ صفقة جديدة.");});
+        signalsScreen.addView(refresh,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(50)));
+        tradeRefreshStatus=text("لا توجد توصيات نشطة بعد.",12,false);signalsScreen.addView(tradeRefreshStatus);
         signalsScroll.addView(signalsScreen);
 
-        chartTab.setOnClickListener(v -> {
-            chartScroll.setVisibility(View.VISIBLE);
-            signalsScroll.setVisibility(View.GONE);
-        });
-        signalsTab.setOnClickListener(v -> {
-            chartScroll.setVisibility(View.GONE);
-            signalsScroll.setVisibility(View.VISIBLE);
-            signalsScroll.scrollTo(0, 0);
-        });
+        chartTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.VISIBLE);signalsScroll.setVisibility(ScrollView.GONE);});
+        signalsTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.GONE);signalsScroll.setVisibility(ScrollView.VISIBLE);signalsScroll.scrollTo(0,0);});
+        app.addView(chartScroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
+        app.addView(signalsScroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
+        signalsScroll.setVisibility(ScrollView.GONE);setContentView(app);
 
-        app.addView(chartScroll, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        app.addView(signalsScroll, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        signalsScroll.setVisibility(View.GONE);
-        setContentView(app);
-        loadSpotChart();
+        feed.start(selectedTimeframe,(snapshot,error)->{
+            if(snapshot==null){
+                hasLiveQuote=false;
+                feedStatus.setText("تعذر تأكيد سعر الذهب: "+error+" • لا توجد توصية جديدة.");
+                priceView.setText("XAU/USD: غير متاح");
+                updateSignal();return;
+            }
+            latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
+            priceView.setText("XAU/USD  $"+fmt(latestPrice));
+            feedStatus.setText("مصدر XAUS • آخر عينة: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
+            refreshChartFromStore();updateSignal();
+        });
     }
 
-    @Override public void onDestroy() {
-        if (chartWebView != null) {
-            chartWebView.stopLoading();
-            chartWebView.destroy();
-            chartWebView = null;
-        }
-        super.onDestroy();
-    }
+    @Override protected void onDestroy(){if(feed!=null)feed.stop();super.onDestroy();}
 }
