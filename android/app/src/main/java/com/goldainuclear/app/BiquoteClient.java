@@ -66,8 +66,10 @@ final class BiquoteClient {
         double ask = j.getDouble("ask");
         long time = timestamp(j.get("timestamp"));
         String source = j.optString("source", "Unknown MT5 feed");
+        long now = System.currentTimeMillis() / 1000L;
         if (bid <= 0 || ask < bid || source.trim().isEmpty()) throw new Exception("Invalid quote payload");
-        if (System.currentTimeMillis() / 1000L - time > 300L) throw new Exception("Quote is stale");
+        if (time > now + 60L) throw new Exception("Quote timestamp is in the future");
+        if (now - time > 300L) throw new Exception("Quote is stale");
         return new Quote(bid, ask, time, source);
     }
 
@@ -86,13 +88,35 @@ final class BiquoteClient {
         JSONObject j = get("/api/XAUUSD/ohlc?interval=" + interval + "&limit=150");
         JSONArray bars = j.getJSONArray("bars");
         List<Bar> result = new ArrayList<>();
+        long intervalSeconds;
+        switch (frame) {
+            case "M1": intervalSeconds = 60L; break;
+            case "M5": intervalSeconds = 300L; break;
+            case "M15": intervalSeconds = 900L; break;
+            case "M30": intervalSeconds = 1800L; break;
+            case "H1": intervalSeconds = 3600L; break;
+            case "H4": intervalSeconds = 14400L; break;
+            case "D1": intervalSeconds = 86400L; break;
+            default: throw new Exception("Unsupported timeframe");
+        }
+        long previous = -1L;
         for (int i = 0; i < bars.length(); i++) {
             JSONObject b = bars.getJSONObject(i);
             Object time = b.has("openTime") ? b.get("openTime") : b.get("timestamp");
-            result.add(new Bar(timestamp(time), b.getDouble("open"), b.getDouble("high"),
-                    b.getDouble("low"), b.getDouble("close")));
+            long ts = timestamp(time);
+            double open = b.getDouble("open"), high = b.getDouble("high");
+            double low = b.getDouble("low"), close = b.getDouble("close");
+            if (ts <= 0 || ts > System.currentTimeMillis() / 1000L + 60L ||
+                    ts % intervalSeconds != 0L || ts <= previous ||
+                    open <= 0 || high <= 0 || low <= 0 || close <= 0 ||
+                    high < Math.max(open, close) || low > Math.min(open, close) ||
+                    high < low) {
+                throw new Exception("Invalid or out-of-order OHLC candle at index " + i);
+            }
+            result.add(new Bar(ts, open, high, low, close));
+            previous = ts;
         }
-        if (result.isEmpty()) throw new Exception("No candles returned");
+        if (result.size() < 35) throw new Exception("Insufficient candles: " + result.size());
         return result;
     }
 }
