@@ -187,10 +187,11 @@ final class CandlestickChartView extends View {
             }
             float y1 = Math.min(yOpen, yClose), y2 = Math.max(yOpen, yClose);
             if (y2 - y1 < dp(3)) {
+                // A zero-height Canvas line can be invisible with the default BUTT cap.
+                // Draw a minimum-height body so flat/low-volatility sampled candles remain visible.
                 float mid=(y1+y2)/2f;
-                paint.setStrokeWidth(Math.max(dp(2),body));
-                canvas.drawLine(x,mid,x,mid,paint);
-                paint.setStrokeWidth(1.3f);
+                float half=Math.max(dp(2),body)/2f;
+                canvas.drawRect(new RectF(x-body/2f,mid-half,x+body/2f,mid+half),paint);
             } else {
                 canvas.drawRect(new RectF(x - body / 2f, y1, x + body / 2f, y2), paint);
             }
