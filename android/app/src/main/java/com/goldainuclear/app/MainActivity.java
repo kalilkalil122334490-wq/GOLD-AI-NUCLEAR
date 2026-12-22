@@ -24,6 +24,8 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.Calendar;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Android XAUUSD spot dashboard. Uses free Biquote MT5-derived indicative quotes and OHLC, not broker execution data. */
 public class MainActivity extends Activity {
@@ -115,7 +117,10 @@ public class MainActivity extends Activity {
             if(historyView!=null) historyView.setText(loadSignalHistory());
             return;
         }
-        boolean actionable=!r.direction.equals("WAIT");
+        evaluateSignalOutcomes();
+        String fingerprint=chartFingerprint();
+        boolean previouslyResolved=hasResolvedFingerprint(fingerprint);
+        boolean actionable=!r.direction.equals("WAIT") && !previouslyResolved;
         if(!actionable){
             lastSignalDirection="WAIT"; signalExpiresAt=0L;
             signalPrefs.edit().putString("last_direction","WAIT").putLong("expires_at",0L).apply();
@@ -123,12 +128,15 @@ public class MainActivity extends Activity {
             if(signalExpiryView!=null) signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
             signalView.setText("التوصية الحالية: محايد");
             signalView.setTextColor(0xFF64748B);
-            signalDetails.setText(r.detail+"\nالإشارة ضعيفة أو متضاربة؛ لا يوجد دخول شراء أو بيع.");
+            signalDetails.setText(previouslyResolved
+                ? "تم تسجيل نتيجة هذا النمط السعري سابقاً؛ منعنا تكرار الدخول على الرسم نفسه. ننتظر تغير بنية الشارت."
+                : r.detail+"\nالإشارة ضعيفة أو متضاربة؛ لا يوجد دخول شراء أو بيع.");
         } else {
             if(!r.direction.equals(lastSignalDirection)){
                 lastSignalDirection=r.direction;
                 signalExpiresAt=System.currentTimeMillis()+15L*60L*1000L;
                 signalPrefs.edit().putString("last_direction",lastSignalDirection).putLong("expires_at",signalExpiresAt).apply();
+                recordSignalOutcome(r,fingerprint);
                 saveSignalHistory(r); postSignalNotification(r);
             }
             if(System.currentTimeMillis()>=signalExpiresAt){
@@ -171,6 +179,84 @@ public class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT<26)builder.setPriority(Notification.PRIORITY_HIGH);
         manager.notify(2107,builder.build());
     }
+    private String chartFingerprint(){
+        StringBuilder key=new StringBuilder();
+        for(String tf:new String[]{"M1","M5","M15"}){
+            java.util.List<XausSpotFeed.Candle> bars=feed.getCandles(tf);
+            int end=Math.max(0,bars.size()-1); // exclude the forming candle
+            int start=Math.max(0,end-3);
+            if(end-start<3)return "INSUFFICIENT";
+            key.append(tf).append(':');
+            for(int i=start;i<end;i++){
+                XausSpotFeed.Candle c=bars.get(i);
+                key.append(c.timestamp).append('@')
+                   .append(Math.round(c.open*100)).append(',')
+                   .append(Math.round(c.high*100)).append(',')
+                   .append(Math.round(c.low*100)).append(',')
+                   .append(Math.round(c.close*100)).append(';');
+            }
+        }
+        return Integer.toHexString(key.toString().hashCode())+":"+key.length();
+    }
+
+    private JSONArray loadOutcomeJournal(){
+        try{return new JSONArray(signalPrefs.getString("outcome_journal","[]"));}
+        catch(Exception ignored){return new JSONArray();}
+    }
+    private void saveOutcomeJournal(JSONArray journal){
+        signalPrefs.edit().putString("outcome_journal",journal.toString()).apply();
+    }
+    private void evaluateSignalOutcomes(){
+        JSONArray journal=loadOutcomeJournal();
+        long now=System.currentTimeMillis();
+        boolean changed=false;
+        for(int i=0;i<journal.length();i++){
+            JSONObject item=journal.optJSONObject(i);
+            if(item==null||!"PENDING".equals(item.optString("status")))continue;
+            String dir=item.optString("direction");
+            double stop=item.optDouble("stop",Double.NaN), target=item.optDouble("target1",Double.NaN);
+            String outcome=null;
+            if("BUY".equals(dir)){
+                if(latestPrice>=target)outcome="SUCCESS";
+                else if(latestPrice<=stop)outcome="FAILED";
+            }else if("SELL".equals(dir)){
+                if(latestPrice<=target)outcome="SUCCESS";
+                else if(latestPrice>=stop)outcome="FAILED";
+            }
+            if(outcome==null && now-item.optLong("created",now)>=15L*60L*1000L)outcome="EXPIRED";
+            if(outcome!=null){
+                try{item.put("status",outcome);item.put("resolved",now);changed=true;}catch(Exception ignored){}
+            }
+        }
+        if(changed)saveOutcomeJournal(journal);
+    }
+    private boolean hasResolvedFingerprint(String fingerprint){
+        if(fingerprint==null||fingerprint.equals("INSUFFICIENT"))return false;
+        JSONArray journal=loadOutcomeJournal();
+        for(int i=0;i<journal.length();i++){
+            JSONObject item=journal.optJSONObject(i);
+            if(item==null)continue;
+            String status=item.optString("status");
+            if(fingerprint.equals(item.optString("fingerprint")) &&
+                ("SUCCESS".equals(status)||"FAILED".equals(status)))return true;
+        }
+        return false;
+    }
+    private void recordSignalOutcome(SampledSignalEngine.Result r,String fingerprint){
+        if(fingerprint==null||fingerprint.equals("INSUFFICIENT"))return;
+        JSONArray journal=loadOutcomeJournal();
+        try{
+            JSONObject item=new JSONObject();
+            item.put("fingerprint",fingerprint);item.put("direction",r.direction);
+            item.put("entry",r.entry);item.put("stop",r.stop);item.put("target1",r.target1);
+            item.put("created",System.currentTimeMillis());item.put("status","PENDING");
+            journal.put(item);
+            JSONArray kept=new JSONArray();
+            for(int i=Math.max(0,journal.length()-100);i<journal.length();i++)kept.put(journal.getJSONObject(i));
+            saveOutcomeJournal(kept);
+        }catch(Exception ignored){}
+    }
+
     private void saveSignalHistory(SampledSignalEngine.Result r){
         android.content.SharedPreferences prefs=getSharedPreferences("gold_signal_history",MODE_PRIVATE);
         String old=prefs.getString("items","");
@@ -181,8 +267,19 @@ public class MainActivity extends Activity {
         prefs.edit().putString("items",kept.toString()).apply();
     }
     private String loadSignalHistory(){
-        String items=getSharedPreferences("gold_signal_history",MODE_PRIVATE).getString("items","");
-        return items.isEmpty()?"لا يوجد سجل إشارات محفوظ بعد.":"أرشيف إشارات سابقة فقط (غير نشطة وليست صفقات منفذة):\n"+items;
+        JSONArray journal=loadOutcomeJournal();
+        if(journal.length()==0)return "لا يوجد سجل إشارات محفوظ بعد.";
+        StringBuilder out=new StringBuilder("سجل نتائج الإشارات (تقييم آلي عند لمس الهدف الأول أو وقف الخسارة؛ ليس صفقات منفذة):");
+        for(int i=journal.length()-1;i>=0;i--){
+            JSONObject item=journal.optJSONObject(i);if(item==null)continue;
+            String status=item.optString("status","PENDING");
+            String label="SUCCESS".equals(status)?"ناجحة • تحقق الهدف الأول":
+                "FAILED".equals(status)?"خاطئة • تحقق وقف الخسارة":
+                "EXPIRED".equals(status)?"انتهت دون حسم":"قيد المتابعة";
+            out.append("\n").append(item.optString("direction")).append(" • ").append(label)
+               .append(" • دخول ").append(fmt(item.optDouble("entry",0)));
+        }
+        return out.toString();
     }
 
     private String fmt(double v){return String.format(Locale.US,"%.2f",v);}
