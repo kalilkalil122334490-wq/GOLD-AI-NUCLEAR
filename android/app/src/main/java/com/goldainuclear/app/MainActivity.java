@@ -56,9 +56,12 @@ public class MainActivity extends Activity {
         frameLabel = label("TIMEFRAME • M1", 13, true, 0xFFFFFFFF); root.addView(frameLabel);
         chart = new CandleChartView(this);
         root.addView(chart, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(260)));
-        root.addView(label("SIGNAL ENGINE", 16, true, 0xFFFFFFFF));
-        root.addView(label("WAIT — signals remain disabled until all selected timeframe data is verified.", 13, false, 0xFFFFD166));
-        root.addView(label("Feed prices are indicative and may differ from JustMarkets execution prices.", 11, false, 0xFF9AA9B8));
+        root.addView(label("التحليل الفني المباشر • الإطار المختار", 16, true, 0xFFFFFFFF));
+        analysis = label("بانتظار شموع صالحة للتحليل…", 13, false, 0xFFB8C4D0);
+        root.addView(analysis);
+        root.addView(label("التوصيات والصفقات المعلقة: WAIT حتى اكتمال توافق الأطر السبعة والتحقق من البيانات.", 13, true, 0xFFFFD166));
+        root.addView(label("التوصيات المعلقة تنبيهات تحليلية فقط؛ لا ترسل أوامر إلى JustMarkets.", 11, false, 0xFF9AA9B8));
+        root.addView(label("السعر مرجعي وقد يختلف عن سعر تنفيذ JustMarkets.", 11, false, 0xFF9AA9B8));
         ScrollView scroll = new ScrollView(this); scroll.addView(root); setContentView(scroll);
 
         worker.scheduleAtFixedRate(this::refreshQuote, 0, 5, TimeUnit.SECONDS);
