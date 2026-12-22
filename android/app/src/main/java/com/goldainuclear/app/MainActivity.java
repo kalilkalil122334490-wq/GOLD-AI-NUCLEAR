@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
         title.setTextColor(0xFF10243A);
         root.addView(title);
         root.addView(text("XAUUSD • Live reference chart", 15, false));
-        section(root, "LIVE GOLD CHART • OANDA", "TradingView live reference chart. OANDA quote may differ from JustMarkets.");
+        section(root, "LIVE GOLD CHART • OANDA", "Live TradingView reference chart: OANDA:XAUUSD. Quotes can differ from JustMarkets.");
         root.addView(createLiveChart());
         section(root, "TIMEFRAMES", "Select M1 • M5 • M15 • M30 • H1 • H4 • D1 from the chart toolbar.");
         section(root, "SIGNAL ENGINE", "WAIT — the chart is visual reference only. Verified OHLC candles are not yet connected to the analysis engine.");
