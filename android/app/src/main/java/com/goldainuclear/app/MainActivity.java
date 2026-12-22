@@ -95,19 +95,36 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFF101C2B);
         getWindow().setNavigationBarColor(0xFF101C2B);
 
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(10), dp(8), dp(10), dp(18));
-        root.setBackgroundColor(0xFFFFFFFF);
+        LinearLayout app = new LinearLayout(this);
+        app.setOrientation(LinearLayout.VERTICAL);
+        app.setBackgroundColor(0xFFFFFFFF);
+        app.setPadding(dp(10), dp(6), dp(10), dp(8));
 
         TextView title = text("GOLD AI NUCLEAR", 23, true);
         title.setTextColor(0xFF10243A);
-        root.addView(title);
-        root.addView(text("الذهب الفوري XAUUSD • شارت مباشر من TradingView", 14, true));
-        section(root, "LIVE GOLD PRICE", "The current provider quote is displayed inside the live chart below. A separate verified quote feed is not connected, so this app will not copy or invent a price here.");
+        app.addView(title);
+        app.addView(text("تحليل الذهب الفوري XAUUSD", 14, true));
+
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        Button chartTab = new Button(this);
+        chartTab.setText("الشارت");
+        chartTab.setAllCaps(false);
+        Button signalsTab = new Button(this);
+        signalsTab.setText("شاشة التوصيات");
+        signalsTab.setAllCaps(false);
+        tabs.addView(chartTab, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        tabs.addView(signalsTab, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        app.addView(tabs);
+
+        ScrollView chartScroll = new ScrollView(this);
+        LinearLayout chartScreen = new LinearLayout(this);
+        chartScreen.setOrientation(LinearLayout.VERTICAL);
+        chartScreen.setPadding(0, dp(4), 0, dp(12));
+        chartScreen.addView(text("الذهب الفوري XAUUSD • شارت مباشر من TradingView", 14, true));
+        section(chartScreen, "السعر المباشر", "السعر الحالي يظهر داخل الشارت من مزود TradingView. لا يوجد حالياً مصدر مستقل موثوق للسعر والشموع، لذلك لن نعرض سعراً منسوخاً أو مخمّناً.");
         feedStatus = text("جارٍ الاتصال بشارت الذهب الفوري…", 11, false);
-        root.addView(feedStatus);
+        chartScreen.addView(feedStatus);
 
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
@@ -115,13 +132,13 @@ public class MainActivity extends Activity {
         chooseTimeframe(row1, "M5", "5");
         chooseTimeframe(row1, "M15", "15");
         chooseTimeframe(row1, "M30", "30");
-        root.addView(row1);
+        chartScreen.addView(row1);
         LinearLayout row2 = new LinearLayout(this);
         row2.setOrientation(LinearLayout.HORIZONTAL);
         chooseTimeframe(row2, "H1", "60");
         chooseTimeframe(row2, "H4", "240");
         chooseTimeframe(row2, "D1", "D");
-        root.addView(row2);
+        chartScreen.addView(row2);
 
         chartWebView = new WebView(this);
         chartWebView.getSettings().setJavaScriptEnabled(true);
@@ -131,34 +148,39 @@ public class MainActivity extends Activity {
         chartWebView.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 pageLoaded = true;
-                feedStatus.setText("CHART CONNECTED • FX_IDC:XAUUSD Spot • " + selectedTimeframe
-                    + " • Quote status and availability are controlled by TradingView.");
+                feedStatus.setText("الشارت متصل • FX_IDC:XAUUSD Spot • " + selectedTimeframe
+                    + " • حالة السعر والتوفر يحددها مزود TradingView.");
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request,
                     android.webkit.WebResourceError error) {
                 if (request.isForMainFrame()) {
                     pageLoaded = false;
-                    feedStatus.setText("خطأ في تحميل الشارت • تحقق من الإنترنت أو توفر مزود البيانات");
+                    feedStatus.setText("تعذر تحميل الشارت • تحقق من الإنترنت أو توفر مزود البيانات");
                 }
             }
         });
-        root.addView(chartWebView, new LinearLayout.LayoutParams(
+        chartScreen.addView(chartWebView, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(430)));
+        chartScroll.addView(chartScreen);
 
-        section(root, "التوصية الإجماعية • انتظار", "لن نصدر شراء أو بيع قبل وصول بيانات شموع موثوقة وحديثة إلى محرك التحليل. الشارت المباشر للعرض حالياً.");
-        section(root, "التوصيات الفورية", "ستتضمن توصيات الشراء أو البيع: سعر الدخول، وقف الخسارة، ثلاثة أهداف، قوة الإشارة، توقيت إسطنبول ومدة الصلاحية بعد التحقق من البيانات.");
-        section(root, "التوصيات المعلقة", "BUY LIMIT • SELL LIMIT • BUY STOP • SELL STOP\nEach setup will show its trigger, entry, stop-loss, targets, invalidation and expiry. Recommendations only; no broker orders.");
-        root.addView(text("20 محللاً متخصصاً", 17, true));
+        ScrollView signalsScroll = new ScrollView(this);
+        LinearLayout signalsScreen = new LinearLayout(this);
+        signalsScreen.setOrientation(LinearLayout.VERTICAL);
+        signalsScreen.setPadding(0, dp(4), 0, dp(12));
+        section(signalsScreen, "التوصية الإجماعية • انتظار", "حالة التوصية الآن: انتظار. لن نصدر شراء أو بيع قبل وصول بيانات شموع XAUUSD موثوقة وحديثة إلى محرك التحليل.");
+        section(signalsScreen, "التوصيات الفورية", "عند تفعيل مصدر البيانات ستظهر هنا توصيات BUY أو SELL مع سعر الدخول ووقف الخسارة والأهداف الثلاثة وقوة الإشارة وتوقيت إسطنبول ومدة الصلاحية والعد التنازلي.");
+        section(signalsScreen, "التوصيات المعلقة", "ستظهر هنا أوامر مقترحة BUY LIMIT وSELL LIMIT وBUY STOP وSELL STOP، مع سعر التفعيل والدخول ووقف الخسارة والأهداف والإلغاء ووقت الانتهاء. هذه توصيات فقط ولا تنفذ أوامر على حساب الوسيط.");
+        signalsScreen.addView(text("لجنة التحليل • 20 محللاً متخصصاً", 17, true));
         String[] analysts = { "1. اتجاه الأطر الزمنية المتعددة", "2. المتوسطات المتحركة EMA", "3. مؤشر القوة النسبية RSI", "4. زخم MACD", "5. قوة الاتجاه ADX", "6. التذبذب ATR", "7. نطاقات بولينجر", "8. مؤشر Stochastic", "9. مؤشر Williams %R", "10. زخم CCI", "11. الدعم والمقاومة", "12. مستويات فيبوناتشي", "13. نماذج الشموع اليابانية", "14. تأكيد الاختراق", "15. الاختراق الكاذب / مصيدة السيولة", "16. مناطق العرض والطلب", "17. حالة السوق", "18. تقييم المخاطرة والعائد", "19. مخاطر الأخبار الاقتصادية", "20. مراجعة سجل الصفقات" };
         StringBuilder analystStatus = new StringBuilder();
         for (String analyst : analysts) {
             if (analystStatus.length() > 0) analystStatus.append("\\n");
-            analystStatus.append(analyst).append("  —  WAITING");
+            analystStatus.append(analyst).append("  —  بانتظار البيانات");
         }
-        section(root, "ANALYST STATUS • 20 SPECIALISTS", analystStatus.toString()
-            + "\\nAll specialists remain inactive until fresh, verified XAUUSD OHLC candles are connected.");
-        section(root, "رادار الأخبار الاقتصادية", "مصدر الأخبار غير متصل حالياً. يلزم ربط أخبار الدولار والفيدرالي والتضخم والوظائف بمواعيد موثوقة قبل تفعيل التنبيهات.");
-        section(root, "إدارة الصفقات", "Open and pending recommendations will be rechecked only after a validated market feed is connected. No prices or trade states are invented.");
+        section(signalsScreen, "حالة المحللين", analystStatus.toString()
+            + "\\nلن يبدأ التحليل قبل ربط شموع XAUUSD حديثة وموثوقة.");
+        section(signalsScreen, "رادار الأخبار الاقتصادية", "مصدر الأخبار غير متصل حالياً. لن نعرض تنبيهات أخبار غير متحققة.");
+        section(signalsScreen, "إدارة الصفقات", "ستظهر هنا التوصيات النشطة والمعلقة والمفعّلة والمنتهية وسجل النتائج بعد ربط مصدر سوق موثوق. لا توجد صفقات حقيقية مسجلة حالياً.");
         Button refreshTrades = new Button(this);
         refreshTrades.setText("تحديث / إعادة فحص الصفقات");
         refreshTrades.setAllCaps(false);
@@ -167,13 +189,28 @@ public class MainActivity extends Activity {
             tradeRefreshStatus.setText("تعذرت إعادة الفحص: لا يوجد مصدر شموع موثوق. لم تتغير سجلات الصفقات.");
             Toast.makeText(this, "لا يوجد مصدر شموع موثوق؛ لم يتم تحديث الصفقات", Toast.LENGTH_LONG).show();
         });
-        root.addView(refreshTrades, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        signalsScreen.addView(refreshTrades, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         tradeRefreshStatus = text("حالة فحص الصفقات: بانتظار مصدر بيانات موثوق.", 12, false);
-        root.addView(tradeRefreshStatus);
-        section(root, "مصدر البيانات", "Symbol: FX_IDC:XAUUSD (spot gold chart), independent of your JustMarkets account. Quote availability is controlled by TradingView. The embedded chart is not a broker execution price or an OHLC feed for automated analysis.");
+        signalsScreen.addView(tradeRefreshStatus);
+        section(signalsScreen, "مصدر البيانات", "الشارت FX_IDC:XAUUSD للذهب الفوري ومستقل عن حساب JustMarkets. الشارت للعرض فقط وليس مصدراً لشموع OHLC التي يحتاجها محرك التوصيات.");
+        signalsScroll.addView(signalsScreen);
 
-        scroll.addView(root);
-        setContentView(scroll);
+        chartTab.setOnClickListener(v -> {
+            chartScroll.setVisibility(View.VISIBLE);
+            signalsScroll.setVisibility(View.GONE);
+        });
+        signalsTab.setOnClickListener(v -> {
+            chartScroll.setVisibility(View.GONE);
+            signalsScroll.setVisibility(View.VISIBLE);
+            signalsScroll.scrollTo(0, 0);
+        });
+
+        app.addView(chartScroll, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        app.addView(signalsScroll, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        signalsScroll.setVisibility(View.GONE);
+        setContentView(app);
         loadSpotChart();
     }
 
