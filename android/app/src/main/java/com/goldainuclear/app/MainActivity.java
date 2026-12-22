@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         TextView title = text("GOLD AI NUCLEAR", 23, true);
         title.setTextColor(0xFF10243A);
         root.addView(title);
-        root.addView(text("XAUUSD • unified indicative feed", 13, false));
+        root.addView(text("XAUUSD reference • gold futures proxy", 13, false));
         livePrice = text("XAUUSD  —", 27, true);
         livePrice.setTextColor(0xFF087443);
         root.addView(livePrice);
@@ -127,14 +127,14 @@ public class MainActivity extends Activity {
         chooseTimeframe(row2, "D1");
         root.addView(row2);
 
-        section(root, "LIVE XAUUSD CANDLES", "Japanese OHLC candles and the blue live quote marker use the same validated market snapshot as the price header. Indicative Yahoo data may differ from JustMarkets.");
+        section(root, "LIVE XAUUSD CANDLES", "Japanese OHLC candles and the blue quote marker use one validated Yahoo GC=F COMEX gold-futures snapshot. Futures can differ from JustMarkets spot XAUUSD.");
         candleChart = new CandlestickChartView(this);
         root.addView(candleChart, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(285)));
 
         section(root, "SIGNAL • WAIT", "No BUY or SELL until multi-timeframe OHLC validation and the analysis engine are connected. This avoids unsupported trade calls.");
         section(root, "PENDING / LIVE TRADES", "Pending BUY LIMIT / SELL LIMIT / BUY STOP / SELL STOP and live trade recommendations remain disabled until verified entry, stop-loss and target calculations are implemented.");
-        section(root, "DATA STATUS", "No fabricated candles. If the provider is unavailable or data is stale, the price and chart are cleared and no signal is issued.");
+        section(root, "DATA STATUS", "Source: Yahoo GC=F COMEX gold futures, used as an indicative gold proxy (not spot XAUUSD). No fabricated candles; stale or unavailable data clears the chart and blocks signals.");
 
         scroll.addView(root);
         setContentView(scroll);
