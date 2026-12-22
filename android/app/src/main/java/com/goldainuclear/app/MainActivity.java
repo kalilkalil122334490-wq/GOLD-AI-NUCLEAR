@@ -102,6 +102,13 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> m5=feed.getCandles("M5");
         java.util.List<XausSpotFeed.Candle> m15=feed.getCandles("M15");
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(m1,m5,m15,latestPrice,latestQuoteTime);
+        if(!hasLiveQuote){
+            lastSignalDirection="WAIT"; signalExpiresAt=0L; uiHandler.removeCallbacks(countdownTask);
+            signalView.setText("التوصية الحالية: WAIT");
+            signalDetails.setText("لا يوجد سعر حي مؤكد حالياً؛ لن نستخدم آخر سعر مخزن لإصدار توصية جديدة.");
+            if(signalExpiryView!=null)signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
+            return;
+        }
         boolean actionable=!r.direction.equals("WAIT");
         if(!actionable){
             lastSignalDirection="WAIT"; signalExpiresAt=0L; uiHandler.removeCallbacks(countdownTask);
