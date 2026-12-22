@@ -88,6 +88,43 @@ final class CandlestickChartView extends View {
             canvas.drawRect(new RectF(x - body / 2f, y1, x + body / 2f, y2), paint);
         }
 
+        // Mark the nearest confirmed local swing support/resistance from visible OHLC only.
+        if (!Double.isNaN(quotePrice) && quotePrice > 0 && count >= 7) {
+            double support = Double.NaN, resistance = Double.NaN;
+            for (int i = start + 2; i < candles.size() - 2; i++) {
+                YahooGoldFeed.Candle p = candles.get(i);
+                boolean pivotLow = true, pivotHigh = true;
+                for (int j = i - 2; j <= i + 2; j++) {
+                    if (j == i) continue;
+                    YahooGoldFeed.Candle q = candles.get(j);
+                    if (q.low <= p.low) pivotLow = false;
+                    if (q.high >= p.high) pivotHigh = false;
+                }
+                if (pivotLow && p.low < quotePrice &&
+                    (Double.isNaN(support) || p.low > support)) support = p.low;
+                if (pivotHigh && p.high > quotePrice &&
+                    (Double.isNaN(resistance) || p.high < resistance)) resistance = p.high;
+            }
+            paint.setStrokeWidth(1.2f);
+            paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{3f,5f},0));
+            paint.setTextSize(10f);
+            if (!Double.isNaN(resistance)) {
+                float y = bottom - (float)((resistance - low) / range) * (bottom - top);
+                paint.setColor(0xFFE05252);
+                canvas.drawLine(left, y, right, y, paint);
+                canvas.drawText(String.format(java.util.Locale.US, "R %.2f", resistance),
+                    left + 4f, Math.max(top + 10f, y - 3f), paint);
+            }
+            if (!Double.isNaN(support)) {
+                float y = bottom - (float)((support - low) / range) * (bottom - top);
+                paint.setColor(0xFF15966A);
+                canvas.drawLine(left, y, right, y, paint);
+                canvas.drawText(String.format(java.util.Locale.US, "S %.2f", support),
+                    left + 4f, Math.min(bottom - 3f, y - 3f), paint);
+            }
+            paint.setPathEffect(null);
+        }
+
         if (!Double.isNaN(quotePrice) && quotePrice > 0) {
             float yQuote = bottom - (float)((quotePrice - low) / range) * (bottom - top);
             paint.setColor(0xFF2475C7);
