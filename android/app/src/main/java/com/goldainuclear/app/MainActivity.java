@@ -381,11 +381,14 @@ public class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},2107);
         feed.start(selectedTimeframe,(snapshot,error)->{
-            if(snapshot==null){
+            if(snapshot==null || !snapshot.quoteFresh){
                 hasLiveQuote=false;
-                feedStatus.setText("تعذر تأكيد سعر الذهب: "+error+" • الشموع الحية غير مؤكدة؛ افحص الاتصال بمصدر Biquote.");
-                priceView.setText("XAU/USD: غير متاح");
-                // Even when the live endpoint fails, keep rendering any previously saved bars.
+                String why=snapshot!=null && snapshot.quoteError!=null?snapshot.quoteError:error;
+                String candleState=snapshot!=null?snapshot.candleStatus:"لم تصل بيانات الشموع بعد";
+                feedStatus.setText("لا يوجد سعر حي مؤكد: "+(why==null?"تعذر الاتصال":why)
+                    +" • "+candleState+" • نعرض الشموع المتاحة دون إصدار دخول.");
+                priceView.setText("XAU/USD: السعر الحي غير متاح");
+                // Keep independently fetched OHLC visible and report its true count.
                 refreshChartFromStore();
                 updateSignal();return;
             }
