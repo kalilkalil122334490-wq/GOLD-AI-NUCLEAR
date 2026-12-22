@@ -1,12 +1,10 @@
 package com.goldainuclear.app;
 
 import android.content.Context;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
-import android.database.sqlite.SQLiteOpenHelper;
 import android.os.Handler;
 import android.os.Looper;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -17,23 +15,25 @@ import java.net.URL;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Free XAUS spot quote collector. Samples are stored locally and aggregated into
- * observed-price bars. They are NOT exchange OHLC candles: highs/lows only reflect
- * sampled quotes, so the UI and signal engine must retain that limitation.
+ * Free Biquote XAUUSD feed. Uses one provider for both the displayed quote and
+ * OHLC candles, avoiding the price mismatch caused by combining unrelated feeds.
+ * Biquote's published API is public/no-key; it is an indicative MT5-derived feed,
+ * not a JustMarkets account connection or executable broker quote.
  */
 final class XausSpotFeed {
     static final long POLL_MS = 30_000L;
-    private static final String ENDPOINT = "https://xaus.com/api/v1/spot?compact=1";
+    private static final String BASE = "https://biquote.io/api";
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -41,10 +41,13 @@ final class XausSpotFeed {
         final long timestamp;
         final double open, high, low, close;
         final int samples;
+        final boolean fullOhlc;
         Candle(long timestamp, double open, double high, double low, double close, int samples) {
-            this.timestamp = timestamp;
-            this.open = open; this.high = high; this.low = low; this.close = close;
-            this.samples = samples;
+            this(timestamp, open, high, low, close, samples, false);
+        }
+        Candle(long timestamp, double open, double high, double low, double close, int samples, boolean fullOhlc) {
+            this.timestamp=timestamp; this.open=open; this.high=high; this.low=low;
+            this.close=close; this.samples=samples; this.fullOhlc=fullOhlc;
         }
     }
 
@@ -53,245 +56,152 @@ final class XausSpotFeed {
         final long timestamp;
         final String source;
         final List<Candle> candles;
-        Snapshot(double price, long timestamp, List<Candle> candles) {
-            this.price = price; this.timestamp = timestamp;
-            this.source = "XAUS XAU/USD spot • free indicative mid-price • 30s samples";
-            this.candles = candles;
+        final double bid, ask, spread;
+        Snapshot(double price, long timestamp, double bid, double ask, double spread, List<Candle> candles) {
+            this.price=price; this.timestamp=timestamp; this.bid=bid; this.ask=ask; this.spread=spread;
+            this.source="Biquote • XAUUSD • MT5-derived indicative feed";
+            this.candles=candles;
         }
     }
 
     interface Callback { void onUpdate(Snapshot snapshot, String error); }
 
-    private final Store store;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Map<String,List<Candle>> bars = new HashMap<>();
     private Callback callback;
-    private String timeframe = "M1";
-    private boolean running = false;
-    private boolean requestInFlight = false;
-    private boolean historyLoaded = false;
-    private long lastHistoryAttempt = 0;
-    private int failures = 0;
+    private String timeframe="M15";
+    private boolean running=false, inFlight=false;
+    private double latestPrice=Double.NaN, latestBid=Double.NaN, latestAsk=Double.NaN, latestSpread=Double.NaN;
+    private long latestTimestamp=0;
 
-    XausSpotFeed(Context context) { store = new Store(context.getApplicationContext()); }
+    XausSpotFeed(Context context) { }
 
-    void start(String selectedTimeframe, Callback listener) {
-        timeframe = selectedTimeframe;
-        callback = listener;
-        if (running) { publishStored(); return; }
-        running = true;
-        poll();
+    synchronized void start(String selectedTimeframe, Callback listener) {
+        timeframe=selectedTimeframe; callback=listener;
+        if(running) return;
+        running=true; poll();
     }
 
-    void setTimeframe(String selectedTimeframe) {
-        timeframe = selectedTimeframe;
-    }
+    synchronized void setTimeframe(String selectedTimeframe) { timeframe=selectedTimeframe; }
 
-    List<Candle> getCandles(String selectedTimeframe) {
-        return store.aggregate(selectedTimeframe);
+    synchronized List<Candle> getCandles(String selectedTimeframe) {
+        List<Candle> found=bars.get(selectedTimeframe);
+        return found==null ? Collections.emptyList() : new ArrayList<>(found);
     }
 
     void stop() {
-        running = false;
-        handler.removeCallbacks(pollTask);
+        running=false; handler.removeCallbacks(pollTask);
     }
 
-    private final Runnable pollTask = this::poll;
+    private final Runnable pollTask=this::poll;
 
     private void poll() {
-        if (!running || requestInFlight) return;
-        requestInFlight = true;
+        if(!running || inFlight) return;
+        inFlight=true;
         IO.execute(() -> {
-            Snapshot snapshot = null;
-            String error = null;
+            Snapshot snapshot=null; String error=null;
             try {
-                long nowSeconds=System.currentTimeMillis()/1000L;
-                if (!historyLoaded && nowSeconds-lastHistoryAttempt>=300) {
-                    lastHistoryAttempt=nowSeconds;
-                    try { historyLoaded=importIntradayHistory(); } catch (Exception ignored) { /* live quote remains usable */ }
+                JSONObject quote=getJson(BASE+"/XAUUSD?allowStale=false");
+                String state=quote.optString("marketState","unknown");
+                if(!"open".equalsIgnoreCase(state)) throw new IllegalStateException("سوق الذهب مغلق أو لا توجد تسعيرة حية");
+                if(quote.optBoolean("stale",true)) throw new IllegalStateException("تسعيرة XAUUSD قديمة");
+                double age=quote.optDouble("quoteAgeSeconds",999999);
+                if(age>120) throw new IllegalStateException("آخر سعر أقدم من 120 ثانية");
+                double mid=quote.optDouble("mid",Double.NaN);
+                double bid=quote.optDouble("bid",Double.NaN), ask=quote.optDouble("ask",Double.NaN);
+                if(!finite(mid)||mid<=0||!finite(bid)||!finite(ask)||bid<=0||ask<bid)
+                    throw new IllegalStateException("بيانات سعر XAUUSD غير صالحة");
+                long ts=parseIso(quote.optString("timestamp",""));
+                long now=System.currentTimeMillis()/1000L;
+                if(ts<=0||ts>now||now-ts>120) throw new IllegalStateException("توقيت سعر XAUUSD غير حديث");
+                double spread=ask-bid;
+
+                String selected;
+                synchronized(this) {
+                    latestPrice=mid; latestBid=bid; latestAsk=ask; latestSpread=spread; latestTimestamp=ts;
+                    selected=timeframe;
                 }
-                JSONObject json = getJson(ENDPOINT);
-                JSONObject state = json.optJSONObject("data_state");
-                if (state == null || !"fresh".equalsIgnoreCase(state.optString("status")))
-                    throw new IllegalStateException("XAUS spot feed is stale or unavailable");
-                if (state.optDouble("age_seconds", 999999) > 120)
-                    throw new IllegalStateException("XAUS spot quote is older than 120 seconds");
-                if (json.optBoolean("stale", false))
-                    throw new IllegalStateException("XAUS returned a stale cached price");
-                double price = json.optDouble("spot_usd_oz", Double.NaN);
-                if (!finite(price) || price <= 0)
-                    throw new IllegalStateException("XAUS spot price is missing or invalid");
-                String timeText = json.optString("price_as_of",
-                    state.optString("as_of", json.optString("updated_at", "")));
-                long timestamp = parseIso(timeText);
-                long now = System.currentTimeMillis() / 1000L;
-                if (timestamp <= 0 || timestamp > now || now - timestamp > 120)
-                    throw new IllegalStateException("XAUS quote timestamp is stale or invalid");
-                store.add(timestamp, price);
-                // Precompute all supported frames on the feed worker, never on the UI thread.
-                for (String frame : new String[]{"M1","M5","M15","M30","H1","H4","D1"})
-                    store.aggregate(frame);
-                snapshot = new Snapshot(price, timestamp, store.aggregate(timeframe));
-            } catch (Exception ex) {
-                error = ex.getMessage() == null ? "XAUS feed unavailable" : ex.getMessage();
+                // Signal frames are always refreshed; the selected chart frame is added as needed.
+                String[] frames = selected.equals("M1")||selected.equals("M5")||selected.equals("M15")
+                    ? new String[]{"M1","M5","M15"} : new String[]{"M1","M5","M15",selected};
+                for(String frame:frames) {
+                    try {
+                        int limit=frame.equals("M1")?300:(frame.equals("M5")?288:(frame.equals("M15")?192:200));
+                        List<Candle> loaded=fetchBars(frame,limit);
+                        if(!loaded.isEmpty()) synchronized(this) { bars.put(frame,loaded); }
+                    } catch(Exception ignored) { /* Keep prior bars; engine freshness checks decide WAIT. */ }
+                }
+                List<Candle> selectedBars;
+                synchronized(this) { selectedBars=new ArrayList<>(bars.containsKey(selected)?bars.get(selected):Collections.emptyList()); }
+                snapshot=new Snapshot(mid,ts,bid,ask,spread,selectedBars);
+            } catch(Exception ex) {
+                error=ex.getMessage()==null?"تعذر الاتصال بمصدر Biquote":ex.getMessage();
             }
-            final Snapshot result = snapshot;
-            final String failure = error;
+            final Snapshot result=snapshot; final String failure=error;
             MAIN.post(() -> {
-                requestInFlight = false;
-                if (result != null) failures = 0; else failures = Math.min(6, failures + 1);
-                if (callback != null && running) callback.onUpdate(result, failure);
-                if (running) {
-                    long delay = result != null ? POLL_MS : Math.min(300_000L, POLL_MS * (1L << failures));
-                    handler.postDelayed(pollTask, delay);
-                }
+                inFlight=false;
+                if(callback!=null && running) callback.onUpdate(result,failure);
+                if(running) handler.postDelayed(pollTask,result!=null?POLL_MS:60_000L);
             });
         });
     }
 
-    private void publishStored() {
-        if (callback == null) return;
-        List<Candle> candles = store.aggregate(timeframe);
-        if (candles.isEmpty()) return;
-        Candle last = candles.get(candles.size() - 1);
-        callback.onUpdate(new Snapshot(last.close, last.timestamp, candles),
-            "عرض آخر عينة محفوظة؛ بانتظار تأكيد السعر الحي");
-    }
-
-    private boolean importIntradayHistory() throws Exception {
-        JSONObject json=getJson("https://xaus.com/api/v1/intraday?symbol=xau&hours=48");
-        JSONObject state=json.optJSONObject("data_state");
-        if(state==null || !"fresh".equalsIgnoreCase(state.optString("status")) ||
-            state.optDouble("age_seconds",999999)>600) return false;
-        org.json.JSONArray points=json.optJSONArray("points");
-        if(points==null || points.length()<100) return false;
-        List<long[]> times=new ArrayList<>();
-        List<Double> prices=new ArrayList<>();
-        long previous=0, now=System.currentTimeMillis()/1000L;
-        for(int i=0;i<points.length();i++) {
-            JSONObject point=points.optJSONObject(i);
-            if(point==null) continue;
-            long ts=point.optLong("t",0);
-            double price=point.optDouble("p",Double.NaN);
-            if(ts<=previous || ts>now || !finite(price) || price<=0) continue;
-            previous=ts; times.add(new long[]{ts}); prices.add(price);
+    private List<Candle> fetchBars(String frame,int limit) throws Exception {
+        String interval;
+        switch(frame) {
+            case "M1": interval="1m"; break; case "M5": interval="5m"; break;
+            case "M15": interval="15m"; break; case "M30": interval="30m"; break;
+            case "H1": interval="1h"; break; case "H4": interval="4h"; break;
+            case "D1": interval="1d"; break; default: interval="15m";
         }
-        if(times.size()<100) return false;
-        long latest=times.get(times.size()-1)[0];
-        if(now-latest>900) return false;
-        store.addBatch(times,prices);
-        return true;
+        JSONObject json=getJson(BASE+"/XAUUSD/ohlc?interval="+interval+"&limit="+limit);
+        JSONArray array=json.optJSONArray("bars");
+        if(array==null) throw new IllegalStateException("استجابة شموع "+frame+" غير صالحة");
+        List<Candle> out=new ArrayList<>();
+        for(int i=0;i<array.length();i++) {
+            JSONObject b=array.optJSONObject(i); if(b==null) continue;
+            long ts=parseIso(b.optString("openTime",""));
+            double o=b.optDouble("open",Double.NaN), h=b.optDouble("high",Double.NaN);
+            double l=b.optDouble("low",Double.NaN), c=b.optDouble("close",Double.NaN);
+            if(ts<=0||!validOhlc(o,h,l,c)) continue;
+            // Keep the current forming candle for the chart; signal engine excludes the newest bar.
+            out.add(new Candle(ts,o,h,l,c,0,true));
+        }
+        Collections.sort(out,(a,b)->Long.compare(a.timestamp,b.timestamp));
+        return out;
     }
 
     private static JSONObject getJson(String address) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
-        connection.setRequestMethod("GET");
-        connection.setConnectTimeout(10000);
-        connection.setReadTimeout(10000);
-        connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "GOLD-AI-NUCLEAR-Android/1.0");
+        HttpURLConnection connection=(HttpURLConnection)new URL(address).openConnection();
+        connection.setRequestMethod("GET"); connection.setConnectTimeout(8000); connection.setReadTimeout(8000);
+        connection.setRequestProperty("Accept","application/json");
+        connection.setRequestProperty("User-Agent","GOLD-AI-NUCLEAR-Android/1.1");
         try {
-            int status = connection.getResponseCode();
-            if (status != 200) throw new IllegalStateException("XAUS HTTP " + status);
-            StringBuilder body = new StringBuilder();
-            try (InputStream input = connection.getInputStream();
-                 BufferedReader reader = new BufferedReader(new InputStreamReader(input, "UTF-8"))) {
-                String line;
-                while ((line = reader.readLine()) != null) body.append(line);
+            int status=connection.getResponseCode();
+            if(status!=200) throw new IllegalStateException("مصدر Biquote أعاد HTTP "+status);
+            StringBuilder body=new StringBuilder();
+            try(InputStream input=connection.getInputStream();
+                BufferedReader reader=new BufferedReader(new InputStreamReader(input,"UTF-8"))) {
+                String line; while((line=reader.readLine())!=null) body.append(line);
             }
             return new JSONObject(body.toString());
-        } finally {
-            connection.disconnect();
-        }
+        } finally { connection.disconnect(); }
     }
 
     private static long parseIso(String value) {
-        if (value == null || value.trim().isEmpty()) return 0;
-        String[] patterns = {"yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX",
-            "yyyy-MM-dd'T'HH:mm:ss.SSSX", "yyyy-MM-dd'T'HH:mm:ssX"};
-        for (String pattern : patterns) {
-            try {
-                SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.US);
-                format.setTimeZone(TimeZone.getTimeZone("UTC"));
-                ParsePosition position = new ParsePosition(0);
-                Date date = format.parse(value, position);
-                if (date != null && position.getIndex() == value.length()) return date.getTime() / 1000L;
-            } catch (Exception ignored) { }
-        }
+        if(value==null||value.trim().isEmpty()) return 0;
+        String[] patterns={"yyyy-MM-dd'T'HH:mm:ss.SSSXXX","yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSX","yyyy-MM-dd'T'HH:mm:ssX"};
+        for(String pattern:patterns) try {
+            SimpleDateFormat f=new SimpleDateFormat(pattern,Locale.US);
+            f.setTimeZone(TimeZone.getTimeZone("UTC"));
+            ParsePosition p=new ParsePosition(0); Date d=f.parse(value,p);
+            if(d!=null&&p.getIndex()==value.length()) return d.getTime()/1000L;
+        } catch(Exception ignored) { }
         return 0;
     }
-
-    private static boolean finite(double v) { return !Double.isNaN(v) && !Double.isInfinite(v); }
-
-    private static long seconds(String tf) {
-        switch (tf) {
-            case "M1": return 60; case "M5": return 300; case "M15": return 900;
-            case "M30": return 1800; case "H1": return 3600; case "H4": return 14400;
-            case "D1": return 86400; default: return 60;
-        }
+    private static boolean validOhlc(double o,double h,double l,double c) {
+        return finite(o)&&finite(h)&&finite(l)&&finite(c)&&l>0&&h>=l&&o>=l&&o<=h&&c>=l&&c<=h;
     }
-
-    private static final class Store extends SQLiteOpenHelper {
-        private final Map<String,List<Candle>> cache = new HashMap<>();
-        Store(Context context) { super(context, "xaus_spot_samples.db", null, 1); }
-        @Override public void onCreate(SQLiteDatabase db) {
-            db.execSQL("CREATE TABLE samples (ts INTEGER PRIMARY KEY, price REAL NOT NULL)");
-            db.execSQL("CREATE INDEX samples_ts ON samples(ts)");
-        }
-        @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) { }
-
-        synchronized void add(long ts, double price) {
-            cache.clear();
-            SQLiteDatabase db = getWritableDatabase();
-            android.content.ContentValues values = new android.content.ContentValues();
-            values.put("ts", ts); values.put("price", price);
-            db.insertWithOnConflict("samples", null, values, SQLiteDatabase.CONFLICT_REPLACE);
-            db.delete("samples", "ts < ?", new String[]{String.valueOf(ts - 40L * 86400L)});
-        }
-        synchronized void addBatch(List<long[]> times,List<Double> prices) {
-            cache.clear();
-            SQLiteDatabase db=getWritableDatabase();
-            db.beginTransaction();
-            try {
-                for(int i=0;i<times.size();i++) {
-                    android.content.ContentValues values=new android.content.ContentValues();
-                    values.put("ts",times.get(i)[0]); values.put("price",prices.get(i));
-                    db.insertWithOnConflict("samples",null,values,SQLiteDatabase.CONFLICT_REPLACE);
-                }
-                long newest=times.get(times.size()-1)[0];
-                db.delete("samples","ts < ?",new String[]{String.valueOf(newest-40L*86400L)});
-                db.setTransactionSuccessful();
-            } finally { db.endTransaction(); }
-        }
-
-
-        synchronized List<Candle> aggregate(String tf) {
-            List<Candle> cached=cache.get(tf);
-            if(cached!=null) return cached;
-            long step = seconds(tf);
-            SQLiteDatabase db = getReadableDatabase();
-            Cursor cursor = db.rawQuery("SELECT ts, price FROM samples ORDER BY ts ASC", null);
-            List<Candle> output = new ArrayList<>();
-            long bucket = -1, previousTs = 0;
-            double open = 0, high = 0, low = 0, close = 0;
-            int count = 0;
-            try {
-                while (cursor.moveToNext()) {
-                    long ts = cursor.getLong(0);
-                    double price = cursor.getDouble(1);
-                    long currentBucket = (ts / step) * step;
-                    if (currentBucket != bucket) {
-                        if (count > 0) output.add(new Candle(bucket, open, high, low, close, count));
-                        bucket = currentBucket; open = high = low = close = price; count = 1;
-                    } else {
-                        high = Math.max(high, price); low = Math.min(low, price);
-                        close = price; count++;
-                    }
-                    previousTs = ts;
-                }
-                if (count > 0) output.add(new Candle(bucket, open, high, low, close, count));
-            } finally { cursor.close(); }
-            cache.put(tf,output);
-            return output;
-        }
-    }
+    private static boolean finite(double v) { return !Double.isNaN(v)&&!Double.isInfinite(v); }
 }
