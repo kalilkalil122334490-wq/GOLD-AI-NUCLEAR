@@ -111,7 +111,11 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> m1=feed.getCandles("M1");
         java.util.List<XausSpotFeed.Candle> m5=feed.getCandles("M5");
         java.util.List<XausSpotFeed.Candle> m15=feed.getCandles("M15");
-        SampledSignalEngine.Result r=SampledSignalEngine.consensus(m1,m5,m15,latestPrice,latestQuoteTime);
+        java.util.List<XausSpotFeed.Candle> m30=feed.getCandles("M30");
+        java.util.List<XausSpotFeed.Candle> h1=feed.getCandles("H1");
+        java.util.List<XausSpotFeed.Candle> h4=feed.getCandles("H4");
+        java.util.List<XausSpotFeed.Candle> d1=feed.getCandles("D1");
+        SampledSignalEngine.Result r=SampledSignalEngine.consensus(m1,m5,m15,m30,h1,h4,d1,latestPrice,latestQuoteTime);
         if(!hasLiveQuote){
             // A feed outage is not a new WAIT signal. Preserve an unexpired recommendation
             // visibly and keep its wall-clock expiry countdown running without fresh quotes.
@@ -420,7 +424,7 @@ public class MainActivity extends Activity {
         signalView.setTextColor(0xFF64748B);
         signalsScreen.addView(signalView);
         signalDetails=text("نجمع عينات السعر. لا نعرض توصية قبل اكتمال بيانات كافية.",13,false);signalsScreen.addView(signalDetails);
-        section(signalsScreen,"شروط التوصية","يُشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات لكل إطار: الدقيقة (M1)، و5 دقائق (M5)، و15 دقيقة (M15)، مع سعر حي حديث وتوافق الاتجاهات الثلاثة. عند نقص البيانات أو تعارض الاتجاه تكون النتيجة WAIT.");
+        section(signalsScreen,"شروط التوصية","يشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات في M1 وM5 وM15، مع مراجعة مجلس المحللين للأطر السبعة M1 وM5 وM15 وM30 وH1 وH4 وD1. لا تصدر BUY/SELL إلا إذا اتفقت الأطر السبعة والمجالات المتخصصة، وكان السعر حياً؛ وإلا فالقرار WAIT.");
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
         section(signalsScreen,"التوصيات المعلقة","لن ننشئ BUY LIMIT أو SELL LIMIT أو BUY STOP أو SELL STOP قبل تفعيل سجل بيانات موثوق وآلية صلاحية ومتابعة. لا توجد أوامر حقيقية على JustMarkets.");
