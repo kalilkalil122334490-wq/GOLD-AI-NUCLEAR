@@ -73,11 +73,13 @@ final class AnalystCouncil {
     private static boolean hasContinuousHistory(List<XausSpotFeed.Candle> bars,int frame,int end){
         long interval=new long[]{60,300,900,1800,3600,14400,86400}[frame];
         long maxGap=frame==6?interval*4:frame==5?interval*13:interval*2;
+        long maxAge=maxGap,now=System.currentTimeMillis()/1000L;
         int checked=0;long newer=-1;
         for(int i=end-1;i>=0&&checked<35;i--){
             XausSpotFeed.Candle x=bars.get(i);
             if(x==null||!x.fullOhlc||!finite(x.open)||!finite(x.high)||!finite(x.low)||!finite(x.close)||
                 x.low<=0||x.high<x.low||x.open<x.low||x.open>x.high||x.close<x.low||x.close>x.high)return false;
+            if(checked==0&&(x.timestamp>now||now-x.timestamp>maxAge))return false;
             if(newer!=-1){
                 long gap=newer-x.timestamp;
                 if(gap<=0||gap>maxGap)return false;
