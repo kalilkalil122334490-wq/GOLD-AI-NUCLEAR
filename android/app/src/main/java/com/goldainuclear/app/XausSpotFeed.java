@@ -101,6 +101,19 @@ final class XausSpotFeed {
         return found==null ? Collections.emptyList() : new ArrayList<>(found);
     }
 
+    void refreshNow() {
+        synchronized(this) {
+            if(!running) return;
+            refreshRequested=true;
+            if(inFlight) return;
+        }
+        handler.post(() -> {
+            synchronized(XausSpotFeed.this) { if(!running || inFlight) return; }
+            handler.removeCallbacks(pollTask);
+            poll();
+        });
+    }
+
     void stop() {
         running=false; handler.removeCallbacks(pollTask);
     }
@@ -151,9 +164,9 @@ final class XausSpotFeed {
                 ? new String[]{"M1","M5","M15"} : new String[]{"M1","M5","M15",selected};
             for(String frame:frames) {
                 try {
-                    // Request the provider's maximum rolling history (up to 400 bars).
-                    // Biquote may cap the returned count per timeframe.
-                    List<Candle> loaded=fetchBars(frame,400);
+                    // Request up to 1,000 provider candles per timeframe; display the actual returned count.
+                    // The provider may enforce a lower limit, which is never disguised as 1,000.
+                    List<Candle> loaded=fetchBars(frame,1000);
                     if(!loaded.isEmpty()) synchronized(this) { bars.put(frame,loaded); }
                     else {
                         if(candleErrors.length()>0) candleErrors.append(" • ");
