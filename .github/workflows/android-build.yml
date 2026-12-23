@@ -48,7 +48,10 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$SDK_ROOT"
           AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort | tail -n 1)"
-          APKANALYZER="$(find "$SDK_ROOT" -type f -name apkanalyzer | head -n 1)"
+          APKANALYZER="$SDK_ROOT/cmdline-tools/latest/bin/apkanalyzer"
+          if [ ! -x "$APKANALYZER" ]; then
+            APKANALYZER="$(find "$SDK_ROOT/cmdline-tools" -type f -name apkanalyzer -print -quit)"
+          fi
           test -x "$AAPT"
           test -x "$APKANALYZER"
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.goldainuclear.app'"
