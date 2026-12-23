@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Free Biquote XAUUSD feed. Uses one provider for both the displayed quote and
@@ -35,6 +36,7 @@ final class XausSpotFeed {
     static final long POLL_MS = 30_000L;
     private static final String BASE = "https://biquote.io/api";
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
+    private static final ExecutorService BAR_IO = Executors.newFixedThreadPool(4);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     static final class Candle {
@@ -160,13 +162,14 @@ final class XausSpotFeed {
 
             String selected;
             synchronized(this) { selected=timeframe; }
-            String[] frames = selected.equals("M1")||selected.equals("M5")||selected.equals("M15")
-                ? new String[]{"M1","M5","M15"} : new String[]{"M1","M5","M15",selected};
+            String[] frames = new String[]{"M1","M5","M15","M30","H1","H4","D1"};
+            // Fetch all seven frames concurrently. This keeps the chart timeframe cache warm
+            // and lets the multi-timeframe council compare short and long horizons.
+            Map<String,Future<List<Candle>>> pending=new HashMap<>();
+            for(String frame:frames) pending.put(frame,BAR_IO.submit(() -> fetchBars(frame,1000)));
             for(String frame:frames) {
                 try {
-                    // Request up to 1,000 provider candles per timeframe; display the actual returned count.
-                    // The provider may enforce a lower limit, which is never disguised as 1,000.
-                    List<Candle> loaded=fetchBars(frame,1000);
+                    List<Candle> loaded=pending.get(frame).get();
                     if(!loaded.isEmpty()) synchronized(this) { bars.put(frame,loaded); }
                     else {
                         if(candleErrors.length()>0) candleErrors.append(" • ");
@@ -174,8 +177,9 @@ final class XausSpotFeed {
                     }
                 } catch(Exception ex) {
                     if(candleErrors.length()>0) candleErrors.append(" • ");
+                    Throwable cause=ex.getCause()==null?ex:ex.getCause();
                     candleErrors.append(frame).append(": ")
-                        .append(ex.getMessage()==null?"فشل التحميل":ex.getMessage());
+                        .append(cause.getMessage()==null?"فشل التحميل":cause.getMessage());
                 }
             }
 
