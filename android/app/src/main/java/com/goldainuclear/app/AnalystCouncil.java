@@ -22,8 +22,8 @@ final class AnalystCouncil {
             buy=b;sell=s;neutral=n;agreeBuy=ab;agreeSell=as;frameBuy=fb;frameSell=fs;frameNeutral=fn;
             domainBuy=db;domainSell=ds;domainNeutral=dn;
             // Require both broad numerical support and at least 7/10 specialist domains.
-            direction=(b>=65&&ab>=7&&allFramesAgree(fb,fs))?"BUY":
-                (s>=65&&as>=7&&allFramesAgree(fs,fb))?"SELL":"WAIT";
+            direction=(b>=65&&ab>=7&&allFramesAgree(fb,fs,fn))?"BUY":
+                (s>=65&&as>=7&&allFramesAgree(fs,fb,fn))?"SELL":"WAIT";
             report=buildReport();
         }
         String summary(){
@@ -54,7 +54,7 @@ final class AnalystCouncil {
         int[] fb=new int[7],fs=new int[7],fn=new int[7],db=new int[10],ds=new int[10],dn=new int[10];
         for(int id=0;id<TOTAL;id++){
             int domain=id%DOMAINS,variant=id/DOMAINS,frame=variant%7;
-            int vote=vote(frames[frame],domain,variant);
+            int vote=vote(frames[frame],domain,variant,frame);
             if(vote>0){buy++;fb[frame]++;db[domain]++;}
             else if(vote<0){sell++;fs[frame]++;ds[domain]++;}
             else{neutral++;fn[frame]++;dn[domain]++;}
@@ -62,14 +62,34 @@ final class AnalystCouncil {
         for(int i=0;i<DOMAINS;i++){if(db[i]>=7)agreeBuy++;if(ds[i]>=7)agreeSell++;}
         return new Result(buy,sell,neutral,agreeBuy,agreeSell,fb,fs,fn,db,ds,dn);
     }
-    private static boolean allFramesAgree(int[] wanted,int[] opposite){
-        if(wanted==null||opposite==null||wanted.length!=7||opposite.length!=7)return false;
-        for(int i=0;i<7;i++) if(wanted[i]==0||wanted[i]<=opposite[i])return false;
+    private static boolean allFramesAgree(int[] wanted,int[] opposite,int[] neutral){
+        if(wanted==null||opposite==null||neutral==null||wanted.length!=7||opposite.length!=7||neutral.length!=7)return false;
+        for(int i=0;i<7;i++){
+            int total=wanted[i]+opposite[i]+neutral[i];
+            if(total==0||wanted[i]<=opposite[i]||wanted[i]<Math.ceil(total*0.60))return false;
+        }
         return true;
     }
-    private static int vote(List<XausSpotFeed.Candle> bars,int family,int variant){
+    private static boolean hasContinuousHistory(List<XausSpotFeed.Candle> bars,int frame,int end){
+        long interval=new long[]{60,300,900,1800,3600,14400,86400}[frame];
+        long maxGap=frame==6?interval*4:frame==5?interval*13:interval*2;
+        int checked=0;long newer=-1;
+        for(int i=end-1;i>=0&&checked<35;i--){
+            XausSpotFeed.Candle x=bars.get(i);
+            if(x==null||!x.fullOhlc||!finite(x.open)||!finite(x.high)||!finite(x.low)||!finite(x.close)||
+                x.low<=0||x.high<x.low||x.open<x.low||x.open>x.high||x.close<x.low||x.close>x.high)return false;
+            if(newer!=-1){
+                long gap=newer-x.timestamp;
+                if(gap<=0||gap>maxGap)return false;
+            }
+            newer=x.timestamp;checked++;
+        }
+        return checked==35;
+    }
+    private static int vote(List<XausSpotFeed.Candle> bars,int family,int variant,int frame){
         if(bars==null||bars.size()<42)return 0;
         int end=bars.size()-1,n=Math.min(400,end);if(n<35)return 0;
+        if(!hasContinuousHistory(bars,frame,end))return 0;
         double[] c=new double[n],h=new double[n],l=new double[n];
         for(int i=0;i<n;i++){
             XausSpotFeed.Candle x=bars.get(end-n+i);
