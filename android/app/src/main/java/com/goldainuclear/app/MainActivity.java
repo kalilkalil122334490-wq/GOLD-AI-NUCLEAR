@@ -46,8 +46,13 @@ public class MainActivity extends Activity {
             long left = signalExpiresAt - System.currentTimeMillis();
             if (left <= 0L) {
                 signalExpiryView.setText("انتهت صلاحية التوصية • انتظر إشارة جديدة");
-                signalView.setText("محايد • انتهت صلاحية الإشارة");
-                signalView.setTextColor(0xFF64748B);
+                if(signalView!=null){signalView.setText("محايد • انتهت صلاحية الإشارة");signalView.setTextColor(0xFF64748B);}
+                if(signalDetails!=null)signalDetails.setText("انتهت مدة التوصية الأصلية؛ لا تستخدم مستوياتها كدخول حالي.");
+                lastSignalDirection="WAIT";
+                signalExpiresAt=0L;
+                if(signalPrefs!=null)signalPrefs.edit().putString("last_direction","WAIT").putLong("expires_at",0L)
+                    .putString("last_terminal_status","EXPIRED").apply();
+                if(historyView!=null)historyView.setText(loadSignalHistory());
                 return;
             }
             long seconds = left / 1000L;
@@ -108,14 +113,23 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> m15=feed.getCandles("M15");
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(m1,m5,m15,latestPrice,latestQuoteTime);
         if(!hasLiveQuote){
-            // A temporary feed outage is not a confirmed WAIT signal. Keep the last emitted direction
-            // and expiry so reconnecting to the same setup cannot create duplicate history entries.
-            uiHandler.removeCallbacks(countdownTask);
-            signalView.setText("التوصية الحالية: انتظار البيانات");
-            signalView.setTextColor(0xFF64748B);
-            signalDetails.setText("لا يوجد سعر حي مؤكد حالياً؛ لا دخول شراء أو بيع حتى عودة السعر والتحقق من الشموع.");
-            if(signalExpiryView!=null)signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
-            if(analystView!=null) analystView.setText(r.diagnostics+"\nحالة السعر: لا يوجد سعر حي مؤكد؛ لا تصدر توصية اعتماداً على البيانات المخزنة.");
+            // A feed outage is not a new WAIT signal. Preserve an unexpired recommendation
+            // visibly and keep its wall-clock expiry countdown running without fresh quotes.
+            long nowMillis=System.currentTimeMillis();
+            if(("BUY".equals(lastSignalDirection)||"SELL".equals(lastSignalDirection)) && signalExpiresAt>nowMillis){
+                String side="BUY".equals(lastSignalDirection)?"شراء":"بيع";
+                signalView.setText("توصية قائمة • "+side+" (انقطاع مؤقت في السعر)");
+                signalView.setTextColor("BUY".equals(lastSignalDirection)?0xFF35C477:0xFFFF6666);
+                signalDetails.setText(signalPrefs.getString("active_details","التوصية محفوظة حتى الإبطال أو انتهاء الصلاحية.")
+                    +"\\nتنبيه: السعر الحي منقطع حالياً؛ لا تعتمد على مستوياتها قبل عودة التحديث.");
+                if(signalExpiryView!=null){uiHandler.removeCallbacks(countdownTask);uiHandler.post(countdownTask);}
+            } else {
+                signalView.setText("التوصية الحالية: انتظار البيانات");
+                signalView.setTextColor(0xFF64748B);
+                signalDetails.setText("لا يوجد سعر حي مؤكد حالياً؛ لا دخول شراء أو بيع حتى عودة السعر والتحقق من الشموع.");
+                if(signalExpiryView!=null)signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
+            }
+            if(analystView!=null) analystView.setText(r.diagnostics+"\\nحالة السعر: لا يوجد سعر حي مؤكد؛ لا تصدر توصية اعتماداً على البيانات المخزنة.");
             if(historyView!=null) historyView.setText(loadSignalHistory());
             return;
         }
