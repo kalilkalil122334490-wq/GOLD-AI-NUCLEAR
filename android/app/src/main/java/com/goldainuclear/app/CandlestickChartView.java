@@ -20,18 +20,18 @@ final class CandlestickChartView extends View {
     private float lastTouchX;
     private int panOffset = 0;
     private boolean dragging = false;
-    private final int up = 0xFF15966A;
-    private final int down = 0xFFE05252;
-    private final int grid = 0xFFE7EDF2;
-    private final int ink = 0xFF536273;
+    private final int up = 0xFF22C55E;
+    private final int down = 0xFFEF5350;
+    private final int grid = 0xFF26364A;
+    private final int ink = 0xFFCBD5E1;
 
     CandlestickChartView(Context context) {
         super(context);
-        setBackgroundColor(0xFFFFFFFF);
+        setBackgroundColor(0xFF0B1422);
         setWillNotDraw(false);
         scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector detector) {
-                zoom = Math.max(0.5f, Math.min(4f, zoom * detector.getScaleFactor()));
+                zoom = Math.max(0.11f, Math.min(5.5f, zoom * detector.getScaleFactor()));
                 clampPan();
                 invalidate();
                 return true;
@@ -41,8 +41,8 @@ final class CandlestickChartView extends View {
     }
 
     private int visibleCount() {
-        // Zoomed-out chart can display the full 220-candle history; default view remains readable.
-        return Math.max(20, Math.min(220, Math.round(110f / zoom)));
+        // Default shows 110 readable bars; zooming out can reveal up to 1,000 real provider candles.
+        return Math.max(20, Math.min(1000, Math.round(110f / zoom)));
     }
 
     private void clampPan() {
@@ -98,12 +98,20 @@ final class CandlestickChartView extends View {
         candles = value == null ? java.util.Collections.emptyList()
             : new java.util.ArrayList<>(value);
         quotePrice = lastPrice;
-        timeframe = selectedTimeframe == null ? "M1" : selectedTimeframe;
-        panOffset = 0;
+        String nextTimeframe = selectedTimeframe == null ? "M1" : selectedTimeframe;
+        if (!nextTimeframe.equals(timeframe)) {
+            timeframe = nextTimeframe;
+            panOffset = 0;
+            zoom = 1f;
+        }
         clampPan();
         requestLayout();
         postInvalidateOnAnimation();
     }
+
+    void zoomIn() { zoom = Math.min(5.5f, zoom * 1.25f); clampPan(); invalidate(); }
+    void zoomOut() { zoom = Math.max(0.11f, zoom / 1.25f); clampPan(); invalidate(); }
+    void resetZoom() { zoom = 1f; panOffset = 0; clampPan(); invalidate(); }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
