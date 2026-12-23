@@ -119,6 +119,36 @@ public class MainActivity extends Activity {
             if(historyView!=null) historyView.setText(loadSignalHistory());
             return;
         }
+        // Once issued, keep the original signal and its levels until its stop/invalidation
+        // is touched or its fixed expiry is reached. A later WAIT/opposite vote alone is not cancellation.
+        long nowMillis=System.currentTimeMillis();
+        if (("BUY".equals(lastSignalDirection) || "SELL".equals(lastSignalDirection)) && signalExpiresAt>nowMillis) {
+            double fixedStop=savedSignalDouble("active_stop",Double.NaN);
+            boolean invalidated=("BUY".equals(lastSignalDirection) && hasLiveQuote && latestPrice<=fixedStop)
+                || ("SELL".equals(lastSignalDirection) && hasLiveQuote && latestPrice>=fixedStop);
+            if (!invalidated) {
+                String side="BUY".equals(lastSignalDirection)?"شراء":"بيع";
+                signalView.setText("توصية قائمة • "+side+" (ثابتة حتى الإبطال أو الانتهاء)");
+                signalView.setTextColor("BUY".equals(lastSignalDirection)?0xFF35C477:0xFFFF6666);
+                signalDetails.setText(signalPrefs.getString("active_details","تم تثبيت التوصية الأصلية ومستوياتها.")
+                    +"\\nالحالة: ما زالت قائمة؛ لن تتغير مستويات الدخول والوقف والأهداف بسبب تذبذب تصويت المحللين.");
+                if(signalExpiryView!=null){uiHandler.removeCallbacks(countdownTask);uiHandler.post(countdownTask);}
+                if(analystView!=null)analystView.setText(r.diagnostics+"\\nالتوصية القائمة محمية من الإلغاء بسبب اختلاف قراءة لاحقة.");
+                if(historyView!=null)historyView.setText(loadSignalHistory());
+                return;
+            }
+            signalPrefs.edit().putString("last_direction","WAIT").putLong("expires_at",0L)
+                .putString("last_terminal_status","INVALIDATED").putLong("invalidated_at",nowMillis).apply();
+            lastSignalDirection="WAIT";signalExpiresAt=0L;
+            uiHandler.removeCallbacks(countdownTask);
+            signalView.setText("أُبطلت التوصية • تحقق شرط وقف الخسارة");
+            signalView.setTextColor(0xFFFF6666);
+            signalDetails.setText("تم إبطال التوصية السابقة لأن السعر وصل إلى مستوى الإبطال المحفوظ. لا تُستخدم مستوياتها بعد الآن.");
+        } else if (("BUY".equals(lastSignalDirection) || "SELL".equals(lastSignalDirection)) && signalExpiresAt>0L) {
+            signalPrefs.edit().putString("last_direction","WAIT").putLong("expires_at",0L)
+                .putString("last_terminal_status","EXPIRED").apply();
+            lastSignalDirection="WAIT";signalExpiresAt=0L;
+        }
         evaluateSignalOutcomes();
         String fingerprint=chartFingerprint();
         boolean previouslyResolved=hasResolvedFingerprint(fingerprint);
@@ -137,7 +167,14 @@ public class MainActivity extends Activity {
             if(!r.direction.equals(lastSignalDirection)){
                 lastSignalDirection=r.direction;
                 signalExpiresAt=System.currentTimeMillis()+15L*60L*1000L;
-                signalPrefs.edit().putString("last_direction",lastSignalDirection).putLong("expires_at",signalExpiresAt).apply();
+                String originalDetails=r.detail+newsWarning(r.direction)+"\\nالدخول الإرشادي: "+fmt(r.entry)+"\\nوقف الخسارة: "+fmt(r.stop)
+                    +"\\nالهدف الأول: "+fmt(r.target1)+"\\nالهدف الثاني: "+fmt(r.target2)
+                    +"\\nوقت الإصدار: "+localTime(latestQuoteTime);
+                signalPrefs.edit().putString("last_direction",lastSignalDirection).putLong("expires_at",signalExpiresAt)
+                    .putString("active_direction",r.direction).putString("active_entry",Double.toString(r.entry))
+                    .putString("active_stop",Double.toString(r.stop)).putString("active_target1",Double.toString(r.target1))
+                    .putString("active_target2",Double.toString(r.target2)).putString("active_details",originalDetails)
+                    .putLong("active_issued_at",latestQuoteTime*1000L).putString("last_terminal_status","ACTIVE").apply();
                 recordSignalOutcome(r,fingerprint);
                 saveSignalHistory(r); postSignalNotification(r);
             }
@@ -212,6 +249,11 @@ public class MainActivity extends Activity {
         return Integer.toHexString(key.toString().hashCode())+":"+key.length();
     }
 
+    private double savedSignalDouble(String key,double fallback){
+        try{return Double.parseDouble(signalPrefs.getString(key,Double.toString(fallback)));}
+        catch(Exception ignored){return fallback;}
+    }
+
     private JSONArray loadOutcomeJournal(){
         try{return new JSONArray(signalPrefs.getString("outcome_journal","[]"));}
         catch(Exception ignored){return new JSONArray();}
@@ -256,7 +298,7 @@ public class MainActivity extends Activity {
             if(item==null)continue;
             String status=item.optString("status");
             if(fingerprint.equals(item.optString("fingerprint")) &&
-                ("SUCCESS".equals(status)||"FAILED".equals(status)))return true;
+                ("SUCCESS".equals(status)||"FAILED".equals(status)||"EXPIRED".equals(status)||"AMBIGUOUS".equals(status)))return true;
         }
         return false;
     }
