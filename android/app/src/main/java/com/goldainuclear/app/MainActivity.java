@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
 
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private TextView text(String value,int size,boolean bold){
-        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(0xFF17212B);
+        TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(0xFFE5EDF7);
         t.setTextDirection(android.view.View.TEXT_DIRECTION_FIRST_STRONG_RTL);t.setGravity(Gravity.RIGHT);
         if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         t.setPadding(dp(12),dp(8),dp(12),dp(8));
@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         t.setLineSpacing(dp(2),1f);return t;
     }
     private void section(LinearLayout root,String heading,String detail){
-        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setBackgroundColor(0xFFF1F5F8);
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setBackgroundColor(0xFF17263A);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
         p.setMargins(0,dp(6),0,dp(6));card.setLayoutParams(p);
         card.addView(text(heading,16,true));card.addView(text(detail,13,false));root.addView(card);
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
         refreshChartFromStore();
     }
     private void addTimeframe(LinearLayout row,String label,String tf){
-        Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(12);
+        Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(12);b.setTextColor(0xFFEAF2FC);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF24364D));
         row.addView(b,new LinearLayout.LayoutParams(0,dp(46),1f));
         b.setOnClickListener(v->setTimeframe(tf));
     }
@@ -320,7 +320,7 @@ public class MainActivity extends Activity {
         signalExpiresAt=signalPrefs.getLong("expires_at",0L);
         feed=new XausSpotFeed(this);
         LinearLayout app=new LinearLayout(this);app.setOrientation(LinearLayout.VERTICAL);
-        app.setBackgroundColor(0xFFFFFFFF);app.setPadding(dp(10),dp(6),dp(10),dp(8));
+        app.setBackgroundColor(0xFF0B1422);app.setPadding(dp(10),dp(6),dp(10),dp(8));
         app.addView(text("GOLD AI NUCLEAR",23,true));
         app.addView(text("تحليل الذهب الفوري XAUUSD • مصدر مجاني Biquote (بيانات MT5)",14,true));
         LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
@@ -332,9 +332,9 @@ public class MainActivity extends Activity {
         ScrollView chartScroll=new ScrollView(this);
         chartScroll.setFillViewport(true);
         chartScroll.setVerticalScrollBarEnabled(true);
-        LinearLayout chartScreen=new LinearLayout(this);chartScreen.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout chartScreen=new LinearLayout(this);chartScreen.setOrientation(LinearLayout.VERTICAL);chartScreen.setBackgroundColor(0xFF0B1422);
         chartScreen.setPadding(0,dp(4),0,dp(12));
-        priceView=text("XAU/USD: بانتظار أول سعر موثوق…",22,true);chartScreen.addView(priceView);
+        priceView=text("XAU/USD: بانتظار أول سعر موثوق…",22,true);priceView.setTextColor(0xFFFFD166);chartScreen.addView(priceView);
         feedStatus=text("الاتصال بمصدر السعر المجاني…",12,false);chartScreen.addView(feedStatus);
         LinearLayout row1=new LinearLayout(this);row1.setOrientation(LinearLayout.HORIZONTAL);
         addTimeframe(row1,"M1","M1");addTimeframe(row1,"M5","M5");addTimeframe(row1,"M15","M15");addTimeframe(row1,"M30","M30");
@@ -344,12 +344,20 @@ public class MainActivity extends Activity {
         chart=new CandlestickChartView(this);
         chart.setMinimumHeight(dp(360));
         chart.setContentDescription("مخطط شموع الذهب XAUUSD");
+        chart.setBackgroundColor(0xFF0F1B2D);
         chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(430)));
+        LinearLayout zoomControls=new LinearLayout(this);zoomControls.setOrientation(LinearLayout.HORIZONTAL);
+        Button zoomIn=new Button(this);zoomIn.setText("تكبير +");zoomIn.setAllCaps(false);zoomIn.setTextColor(0xFF101820);zoomIn.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFFFD166));
+        Button zoomOut=new Button(this);zoomOut.setText("تصغير −");zoomOut.setAllCaps(false);zoomOut.setTextColor(0xFF101820);zoomOut.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFFFD166));
+        Button zoomReset=new Button(this);zoomReset.setText("الحجم الطبيعي");zoomReset.setAllCaps(false);zoomReset.setTextColor(0xFFEAF2FC);zoomReset.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF33465E));
+        zoomControls.addView(zoomIn,new LinearLayout.LayoutParams(0,dp(46),1f));zoomControls.addView(zoomOut,new LinearLayout.LayoutParams(0,dp(46),1f));zoomControls.addView(zoomReset,new LinearLayout.LayoutParams(0,dp(46),1f));
+        zoomIn.setOnClickListener(v->chart.zoomIn());zoomOut.setOnClickListener(v->chart.zoomOut());zoomReset.setOnClickListener(v->chart.resetZoom());
+        chartScreen.addView(zoomControls);
         section(chartScreen,"مواعيد التداول والتوقيت","وقت إصدار الإشارة معروض بتوقيت تركيا المحلي (Europe/Istanbul)، وليس كتوقيت خادم JustMarkets. جدول الجلسة المعروض تقديري وقد يختلف حسب العطلات ومواصفات رمز XAUUSD لدى الوسيط؛ تحقق من ساعات التداول داخل MT5. مصدر السعر والشموع Biquote استرشادي وليس اتصالاً بحساب JustMarkets.");
         chartScroll.addView(chartScreen);
 
         ScrollView signalsScroll=new ScrollView(this);
-        LinearLayout signalsScreen=new LinearLayout(this);signalsScreen.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout signalsScreen=new LinearLayout(this);signalsScreen.setOrientation(LinearLayout.VERTICAL);signalsScreen.setBackgroundColor(0xFF0B1422);
         signalsScreen.setPadding(0,dp(4),0,dp(12));
         signalExpiryView=text("الصلاحية: لا توجد توصية نشطة",13,false);signalsScreen.addView(signalExpiryView);
         signalView=text("التوصية الحالية: انتظار البيانات",20,true);
@@ -363,8 +371,10 @@ public class MainActivity extends Activity {
         newsView=text("جارٍ جلب عناوين الأخبار الاقتصادية المجانية…",13,false);
         section(signalsScreen,"تأكيد الأخبار الاقتصادية","عناوين RSS من Kitco وFederal Reserve وBLS. تحليل الميل بالكلمات مفتاحي وتقريبي، وليس قراءة خبرية عميقة أو توصية مستقلة.");
         signalsScreen.addView(newsView);
-        Button refresh=new Button(this);refresh.setText("تحديث / إعادة فحص التوصيات");refresh.setAllCaps(false);
-        refresh.setOnClickListener(v->{updateSignal();tradeRefreshStatus.setText("تمت إعادة فحص الحالة من آخر شموع OHLC محفوظة فقط؛ لم تُنشأ صفقة جديدة.");});
+        Button refresh=new Button(this);refresh.setText("تحديث الصفقات");refresh.setAllCaps(false);refresh.setTextColor(0xFF07130D);
+        refresh.setTextSize(16);refresh.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        refresh.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF35C477));
+        refresh.setOnClickListener(v->{tradeRefreshStatus.setText("جارٍ طلب تحديث السعر والشموع من المصدر…");feed.refreshNow();});
         signalsScreen.addView(refresh,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(50)));
         historyView=text(loadSignalHistory(),12,false);signalsScreen.addView(historyView);
         tradeRefreshStatus=text("لا توجد توصيات نشطة بعد.",12,false);signalsScreen.addView(tradeRefreshStatus);
