@@ -120,8 +120,8 @@ public class MainActivity extends Activity {
                 String side="BUY".equals(lastSignalDirection)?"شراء":"بيع";
                 signalView.setText("توصية قائمة • "+side+" (انقطاع مؤقت في السعر)");
                 signalView.setTextColor("BUY".equals(lastSignalDirection)?0xFF35C477:0xFFFF6666);
-                signalDetails.setText(signalPrefs.getString("active_details","التوصية محفوظة حتى الإبطال أو انتهاء الصلاحية.")
-                    +"\\nتنبيه: السعر الحي منقطع حالياً؛ لا تعتمد على مستوياتها قبل عودة التحديث.");
+                if(signalDetails!=null)signalDetails.setText(signalPrefs.getString("active_details","التوصية محفوظة حتى الإبطال أو انتهاء الصلاحية.")
+                    +"\nتنبيه: السعر الحي منقطع حالياً؛ لا تعتمد على مستوياتها قبل عودة التحديث.");
                 if(signalExpiryView!=null){uiHandler.removeCallbacks(countdownTask);uiHandler.post(countdownTask);}
             } else {
                 signalView.setText("التوصية الحالية: انتظار البيانات");
@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
                 signalDetails.setText("لا يوجد سعر حي مؤكد حالياً؛ لا دخول شراء أو بيع حتى عودة السعر والتحقق من الشموع.");
                 if(signalExpiryView!=null)signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
             }
-            if(analystView!=null) analystView.setText(r.diagnostics+"\\nحالة السعر: لا يوجد سعر حي مؤكد؛ لا تصدر توصية اعتماداً على البيانات المخزنة.");
+            if(analystView!=null) analystView.setText(r.diagnostics+"\nحالة السعر: لا يوجد سعر حي مؤكد؛ لا تصدر توصية اعتماداً على البيانات المخزنة.");
             if(historyView!=null) historyView.setText(loadSignalHistory());
             return;
         }
@@ -144,10 +144,10 @@ public class MainActivity extends Activity {
                 String side="BUY".equals(lastSignalDirection)?"شراء":"بيع";
                 signalView.setText("توصية قائمة • "+side+" (ثابتة حتى الإبطال أو الانتهاء)");
                 signalView.setTextColor("BUY".equals(lastSignalDirection)?0xFF35C477:0xFFFF6666);
-                signalDetails.setText(signalPrefs.getString("active_details","تم تثبيت التوصية الأصلية ومستوياتها.")
-                    +"\\nالحالة: ما زالت قائمة؛ لن تتغير مستويات الدخول والوقف والأهداف بسبب تذبذب تصويت المحللين.");
+                if(signalDetails!=null)signalDetails.setText(signalPrefs.getString("active_details","تم تثبيت التوصية الأصلية ومستوياتها.")
+                    +"\nالحالة: ما زالت قائمة؛ لن تتغير مستويات الدخول والوقف والأهداف بسبب تذبذب تصويت المحللين.");
                 if(signalExpiryView!=null){uiHandler.removeCallbacks(countdownTask);uiHandler.post(countdownTask);}
-                if(analystView!=null)analystView.setText(r.diagnostics+"\\nالتوصية القائمة محمية من الإلغاء بسبب اختلاف قراءة لاحقة.");
+                if(analystView!=null)analystView.setText(r.diagnostics+"\nالتوصية القائمة محمية من الإلغاء بسبب اختلاف قراءة لاحقة.");
                 if(historyView!=null)historyView.setText(loadSignalHistory());
                 return;
             }
@@ -181,9 +181,9 @@ public class MainActivity extends Activity {
             if(!r.direction.equals(lastSignalDirection)){
                 lastSignalDirection=r.direction;
                 signalExpiresAt=System.currentTimeMillis()+15L*60L*1000L;
-                String originalDetails=r.detail+newsWarning(r.direction)+"\\nالدخول الإرشادي: "+fmt(r.entry)+"\\nوقف الخسارة: "+fmt(r.stop)
-                    +"\\nالهدف الأول: "+fmt(r.target1)+"\\nالهدف الثاني: "+fmt(r.target2)
-                    +"\\nوقت الإصدار: "+localTime(latestQuoteTime);
+                String originalDetails=r.detail+newsWarning(r.direction)+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
+                    +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
+                    +"\nوقت الإصدار: "+localTime(latestQuoteTime);
                 signalPrefs.edit().putString("last_direction",lastSignalDirection).putLong("expires_at",signalExpiresAt)
                     .putString("active_direction",r.direction).putString("active_entry",Double.toString(r.entry))
                     .putString("active_stop",Double.toString(r.stop)).putString("active_target1",Double.toString(r.target1))
