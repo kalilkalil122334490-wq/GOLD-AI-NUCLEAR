@@ -22,16 +22,17 @@ final class AnalystCouncil {
             buy=b;sell=s;neutral=n;agreeBuy=ab;agreeSell=as;frameBuy=fb;frameSell=fs;frameNeutral=fn;
             domainBuy=db;domainSell=ds;domainNeutral=dn;
             // Require both broad numerical support and at least 7/10 specialist domains.
-            direction=(b>=65&&ab>=7&&fb[0]>fs[0]&&fb[1]>fs[1]&&fb[2]>fs[2])?"BUY":
-                (s>=65&&as>=7&&fs[0]>fb[0]&&fs[1]>fb[1]&&fs[2]>fb[2])?"SELL":"WAIT";
+            direction=(b>=65&&ab>=7&&allFramesAgree(fb,fs))?"BUY":
+                (s>=65&&as>=7&&allFramesAgree(fs,fb))?"SELL":"WAIT";
             report=buildReport();
         }
         String summary(){
             return "اجتماع مجلس 100 محلل متخصص: شراء "+buy+"/100 • بيع "+sell+
                 "/100 • محايد "+neutral+"/100. المجالات المؤيدة: شراء "+agreeBuy+"/10، بيع "+
-                agreeSell+"/10. يشترط توافق M1 وM5 وM15.";
+                agreeSell+"/10. يشترط توافق الأطر السبعة من M1 إلى D1.";
         }
         private String buildReport(){
+            String[] labels={"M1","M5","M15","M30","H1","H4","D1"};
             StringBuilder out=new StringBuilder(summary()).append("\nتقارير التخصصات:");
             for(int i=0;i<DOMAINS;i++){
                 String side=domainBuy[i]>=7?"يميل للشراء":domainSell[i]>=7?"يميل للبيع":"محايد/متضارب";
@@ -39,18 +40,20 @@ final class AnalystCouncil {
                    .append(" (").append(domainBuy[i]).append(" شراء، ")
                    .append(domainSell[i]).append(" بيع، ").append(domainNeutral[i]).append(" محايد من 10)");
             }
-            out.append("\nمقارنة الأطر: M1 ").append(frameBuy[0]).append("/شراء، ").append(frameSell[0]).append("/بيع؛ M5 ")
-                .append(frameBuy[1]).append("/شراء، ").append(frameSell[1]).append("/بيع؛ M15 ")
-                .append(frameBuy[2]).append("/شراء، ").append(frameSell[2]).append("/بيع.");
+            out.append("\nتوافق الأطر:");
+            for(int i=0;i<labels.length;i++) out.append(" ").append(labels[i]).append(" ")
+                .append(frameBuy[i]).append(" شراء/").append(frameSell[i]).append(" بيع؛");
             return out.toString();
         }
     }
-    static Result review(List<XausSpotFeed.Candle> m1,List<XausSpotFeed.Candle> m5,List<XausSpotFeed.Candle> m15){
-        @SuppressWarnings("unchecked") List<XausSpotFeed.Candle>[] frames=new List[]{m1,m5,m15};
+    static Result review(List<XausSpotFeed.Candle> m1,List<XausSpotFeed.Candle> m5,List<XausSpotFeed.Candle> m15,
+                         List<XausSpotFeed.Candle> m30,List<XausSpotFeed.Candle> h1,List<XausSpotFeed.Candle> h4,
+                         List<XausSpotFeed.Candle> d1){
+        @SuppressWarnings("unchecked") List<XausSpotFeed.Candle>[] frames=new List[]{m1,m5,m15,m30,h1,h4,d1};
         int buy=0,sell=0,neutral=0,agreeBuy=0,agreeSell=0;
-        int[] fb=new int[3],fs=new int[3],fn=new int[3],db=new int[10],ds=new int[10],dn=new int[10];
+        int[] fb=new int[7],fs=new int[7],fn=new int[7],db=new int[10],ds=new int[10],dn=new int[10];
         for(int id=0;id<TOTAL;id++){
-            int domain=id%DOMAINS,variant=id/DOMAINS,frame=variant%3;
+            int domain=id%DOMAINS,variant=id/DOMAINS,frame=variant%7;
             int vote=vote(frames[frame],domain,variant);
             if(vote>0){buy++;fb[frame]++;db[domain]++;}
             else if(vote<0){sell++;fs[frame]++;ds[domain]++;}
@@ -58,6 +61,11 @@ final class AnalystCouncil {
         }
         for(int i=0;i<DOMAINS;i++){if(db[i]>=7)agreeBuy++;if(ds[i]>=7)agreeSell++;}
         return new Result(buy,sell,neutral,agreeBuy,agreeSell,fb,fs,fn,db,ds,dn);
+    }
+    private static boolean allFramesAgree(int[] wanted,int[] opposite){
+        if(wanted==null||opposite==null||wanted.length!=7||opposite.length!=7)return false;
+        for(int i=0;i<7;i++) if(wanted[i]==0||wanted[i]<=opposite[i])return false;
+        return true;
     }
     private static int vote(List<XausSpotFeed.Candle> bars,int family,int variant){
         if(bars==null||bars.size()<42)return 0;
