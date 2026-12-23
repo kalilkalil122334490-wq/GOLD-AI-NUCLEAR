@@ -45,9 +45,15 @@ jobs:
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           echo "APK size: $(stat -c%s "$APK") bytes"
-          aapt dump badging "$APK" | grep -F "package: name='com.goldainuclear.app'"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          AAPT="$(find "$SDK_ROOT/build-tools" -type f -name aapt | sort | tail -n 1)"
+          APKANALYZER="$(find "$SDK_ROOT" -type f -name apkanalyzer | head -n 1)"
+          test -x "$AAPT"
+          test -x "$APKANALYZER"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.goldainuclear.app'"
           unzip -l "$APK" | grep -E 'classes([0-9]+)?\.dex'
-          apkanalyzer manifest application-id "$APK" | grep -Fx "com.goldainuclear.app"
+          "$APKANALYZER" manifest application-id "$APK" | grep -Fx "com.goldainuclear.app"
       - name: Smoke test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
