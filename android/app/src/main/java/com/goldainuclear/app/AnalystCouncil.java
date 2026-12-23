@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * A committee of 100 deterministic specialist reviewers. Ten domains have ten
- * parameter variants each. They are transparent algorithms, not human experts
+ * parameter variants each; each reviewer examines up to 400 completed OHLC bars. They are transparent algorithms, not human experts
  * or independently trained AI models.
  */
 final class AnalystCouncil {
@@ -61,7 +61,7 @@ final class AnalystCouncil {
     }
     private static int vote(List<XausSpotFeed.Candle> bars,int family,int variant){
         if(bars==null||bars.size()<42)return 0;
-        int end=bars.size()-1,n=Math.min(100,end);if(n<35)return 0;
+        int end=bars.size()-1,n=Math.min(400,end);if(n<35)return 0;
         double[] c=new double[n],h=new double[n],l=new double[n];
         for(int i=0;i<n;i++){
             XausSpotFeed.Candle x=bars.get(end-n+i);
