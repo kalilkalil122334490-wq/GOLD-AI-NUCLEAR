@@ -20,6 +20,10 @@ final class SampledSignalEngine {
     static Result consensus(List<XausSpotFeed.Candle> m1,
                             List<XausSpotFeed.Candle> m5,
                             List<XausSpotFeed.Candle> m15,
+                            List<XausSpotFeed.Candle> m30,
+                            List<XausSpotFeed.Candle> h1,
+                            List<XausSpotFeed.Candle> h4,
+                            List<XausSpotFeed.Candle> d1,
                             double livePrice, long quoteTime) {
         long now=System.currentTimeMillis()/1000L;
         Frame a=frame(m1,60,now,2), b=frame(m5,300,now,1), c=frame(m15,900,now,2);
@@ -42,10 +46,10 @@ final class SampledSignalEngine {
         double risk=Math.max(c.atr*1.5,entry*0.0008);
         if(!finite(entry)||entry<=0||!finite(risk)||risk<=0)
             return waitFor("تعذر حساب مستويات المخاطرة بصورة سليمة.",diagnostic);
-        AnalystCouncil.Result council=AnalystCouncil.review(m1,m5,m15);
+        AnalystCouncil.Result council=AnalystCouncil.review(m1,m5,m15,m30,h1,h4,d1);
         String councilText=council.report;
         if(!council.direction.equals(a.direction>0?"BUY":"SELL"))
-            return waitFor("محرك الأطر متفق، لكن مجلس المحللين لم يصل إلى إجماع 65/100 واتفاق 7 تخصصات من 10 وتوافق M1/M5/M15؛ لا دخول.",diagnostic+"\n"+councilText);
+            return waitFor("محرك M1/M5/M15 متفق، لكن مجلس المحللين لم يؤكد الاتجاه عبر الأطر السبعة M1/M5/M15/M30/H1/H4/D1 مع 65/100 و7 تخصصات من 10؛ لا دخول.",diagnostic+"\n"+councilText);
         if(a.direction>0)
             return new Result("BUY","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين. المستويات إرشادية من OHLC.",diagnostic+"\n"+councilText,score,entry,entry-risk,entry+risk,entry+2*risk);
         return new Result("SELL","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين. المستويات إرشادية من ATR.",diagnostic+"\n"+councilText,score,entry,entry+risk,entry-risk,entry-2*risk);
