@@ -165,6 +165,7 @@ public class MainActivity extends Activity {
                 if(signalExpiryView!=null){uiHandler.removeCallbacks(countdownTask);uiHandler.post(countdownTask);}
                 if(analystView!=null)analystView.setText(r.diagnostics+"\nالتوصية القائمة محمية من الإلغاء بسبب اختلاف قراءة لاحقة.");
                 if(historyView!=null)historyView.setText(loadSignalHistory());
+                syncHomeSignal();
                 return;
             }
             signalPrefs.edit().putString("last_direction","WAIT").putLong("expires_at",0L)
