@@ -3,6 +3,7 @@ package com.goldainuclear.app;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -89,6 +90,7 @@ final class XausSpotFeed {
     private boolean liveConnecting=false;
     private int reconnectAttempt=0;
     private long lastLiveUiPublishAt=0L;
+    private volatile boolean hasLoggedLiveTick=false;
     private final Runnable reconnectTask=() -> connectLiveStream();
 
     XausSpotFeed(Context context) { }
@@ -149,6 +151,7 @@ final class XausSpotFeed {
                     if(liveConnection==connection) liveConnection=null;
                     liveConnecting=false;
                 }
+                Log.w("GoldLiveFeed","SignalR connection closed",error);
                 scheduleReconnect();
             });
             synchronized(this) { liveConnection=connection; }
@@ -158,16 +161,19 @@ final class XausSpotFeed {
                     reconnectAttempt=0;
                 }
                 connection.invoke(Void.class, "Subscribe", new Object[]{new String[]{"XAUUSD"}})
-                    .subscribe(() -> { }, error -> scheduleReconnect());
+                    .subscribe(() -> Log.i("GoldLiveFeed","SignalR connected; XAUUSD subscription accepted"),
+                        error -> { Log.w("GoldLiveFeed","XAUUSD subscription failed",error); scheduleReconnect(); });
             }, error -> {
                 synchronized(XausSpotFeed.this) {
                     if(liveConnection==connection) liveConnection=null;
                     liveConnecting=false;
                 }
+                Log.w("GoldLiveFeed","SignalR start failed",error);
                 scheduleReconnect();
             });
         } catch(Exception error) {
             synchronized(this) { liveConnecting=false; liveConnection=null; }
+            Log.w("GoldLiveFeed","SignalR setup failed",error);
             scheduleReconnect();
         }
     }
@@ -205,6 +211,10 @@ final class XausSpotFeed {
                 if(ts<latestTimestamp) return;
                 latestPrice=mid; latestBid=bid; latestAsk=ask; latestSpread=ask-bid; latestTimestamp=ts;
                 applyLiveQuoteToCachedBars(mid,ts);
+            }
+            if (!hasLoggedLiveTick) {
+                hasLoggedLiveTick=true;
+                Log.i("GoldLiveFeed","First validated XAUUSD tick received");
             }
             long wall=System.currentTimeMillis();
             if(wall-lastLiveUiPublishAt<1000L) return;
