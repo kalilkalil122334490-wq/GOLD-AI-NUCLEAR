@@ -388,6 +388,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        GoldMonitoringScheduler.ensureScheduled(this);
         getWindow().setStatusBarColor(0xFF101C2B);getWindow().setNavigationBarColor(0xFF101C2B);
         signalPrefs=getSharedPreferences("gold_signal_history",MODE_PRIVATE);
         lastSignalDirection=signalPrefs.getString("last_direction","WAIT");
