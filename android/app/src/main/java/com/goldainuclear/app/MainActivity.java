@@ -223,7 +223,7 @@ public class MainActivity extends Activity {
                 uiHandler.removeCallbacks(countdownTask); uiHandler.post(countdownTask);
             }
         }
-        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمجلس 100 محلل خوارزمي يفحص حتى 400 شمعة في الأطر السبعة M1/M5/M15/M30/H1/H4/D1. يشترط توافقها جميعاً. Biquote مصدر استرشادي وليس حساب JustMarkets.");
+        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمجلس خوارزمي يضم 10 مجالات تحليل و100 إعداد تصويتي مشتق من قواعد فنية واضحة، ويفحص حتى 400 شمعة عبر M1/M5/M15/M30/H1/H4/D1. هذه ليست 100 خدمة ذكاء اصطناعي مستقلة؛ ويشترط توافق الأطر والمجالات قبل التوصية. Biquote مصدر استرشادي وليس حساب JustMarkets.");
         if(historyView!=null) historyView.setText(loadSignalHistory());
         syncHomeSignal();
     }
