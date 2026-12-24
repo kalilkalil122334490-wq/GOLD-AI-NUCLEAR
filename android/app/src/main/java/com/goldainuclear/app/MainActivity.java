@@ -214,7 +214,7 @@ public class MainActivity extends Activity {
                 signalDetails.setText("انتهت صلاحية إشارة "+r.direction+"؛ لا تستخدم مستوياتها كصفقة حالية. ننتظر إشارة جديدة.");
                 if(signalExpiryView!=null) signalExpiryView.setText("انتهت صلاحية التوصية بعد 15 دقيقة");
             } else {
-                signalView.setText("دخول قوي "+(r.direction.equals("BUY")?"شراء":"بيع")+" • "+Math.round(r.confidence*100)+"%");
+                signalView.setText((r.direction.equals("BUY")?"شراء":"بيع")+" • توافق المؤشرات "+Math.round(r.confidence*100)+"/100");
                 signalView.setTextColor(r.direction.equals("BUY")?0xFF16803C:0xFFCF3030);
                 signalDetails.setText(r.detail+newsWarning(r.direction)+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                     +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
