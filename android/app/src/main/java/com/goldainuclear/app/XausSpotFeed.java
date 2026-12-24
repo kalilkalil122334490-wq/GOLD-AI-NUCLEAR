@@ -183,6 +183,43 @@ final class XausSpotFeed {
                 }
             }
 
+            // Overlay the latest validated quote into the active candle for every timeframe.
+            // If the provider has not published the current bucket yet, keep a clearly
+            // provisional sampled candle; it is marked fullOhlc=false and the signal engine
+            // excludes it from closed-candle analysis.
+            if (quoteError == null && finite(mid) && ts > 0) {
+                synchronized (this) {
+                    String[] names = new String[]{"M1","M5","M15","M30","H1","H4","D1"};
+                    long[] seconds = new long[]{60L,300L,900L,1800L,3600L,14400L,86400L};
+                    for (int f = 0; f < names.length; f++) {
+                        String name = names[f];
+                        List<Candle> existing = bars.get(name);
+                        if (existing == null) continue;
+                        long bucket = (ts / seconds[f]) * seconds[f];
+                        ArrayList<Candle> merged = new ArrayList<>(existing);
+                        if (!merged.isEmpty() && merged.get(merged.size()-1).timestamp == bucket) {
+                            Candle last = merged.get(merged.size()-1);
+                            merged.set(merged.size()-1, new Candle(bucket, last.open,
+                                Math.max(last.high, mid), Math.min(last.low, mid), mid,
+                                last.samples, last.fullOhlc));
+                        } else if (merged.isEmpty() || merged.get(merged.size()-1).timestamp < bucket) {
+                            double open = mid;
+                            if (!merged.isEmpty() && merged.get(merged.size()-1).fullOhlc) {
+                                // The first observed quote in a new bucket initializes its open.
+                                open = mid;
+                            } else if (!merged.isEmpty()
+                                    && merged.get(merged.size()-1).timestamp == bucket) {
+                                open = merged.get(merged.size()-1).open;
+                            }
+                            merged.add(new Candle(bucket, open, mid, mid, mid, 1, false));
+                        }
+                        if (merged.size() > 1000)
+                            merged = new ArrayList<>(merged.subList(merged.size()-1000, merged.size()));
+                        bars.put(name, merged);
+                    }
+                }
+            }
+
             List<Candle> selectedBars;
             synchronized(this) {
                 selectedBars=new ArrayList<>(bars.containsKey(selected)?bars.get(selected):Collections.emptyList());
