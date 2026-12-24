@@ -329,6 +329,16 @@ final class XausSpotFeed {
                 synchronized (this) { applyLiveQuoteToCachedBars(mid,ts); }
             }
 
+            if (quoteError != null) {
+                synchronized (this) {
+                    long nowSeconds = System.currentTimeMillis() / 1000L;
+                    if (latestTimestamp > 0 && nowSeconds - latestTimestamp <= 120L) {
+                        mid=latestPrice; bid=latestBid; ask=latestAsk; spread=latestSpread;
+                        ts=latestTimestamp; quoteError=null;
+                    }
+                }
+            }
+
             List<Candle> selectedBars;
             synchronized(this) {
                 selectedBars=new ArrayList<>(bars.containsKey(selected)?bars.get(selected):Collections.emptyList());
