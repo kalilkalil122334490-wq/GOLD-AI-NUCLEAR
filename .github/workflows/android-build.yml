@@ -65,11 +65,12 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Enable KVM group permissions
+      - name: Grant runner access to KVM device
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          set -euo pipefail
+          test -c /dev/kvm
+          ls -l /dev/kvm
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
           ls -l /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
       - name: Smoke test on Android emulator
