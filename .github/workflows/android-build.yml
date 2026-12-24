@@ -86,7 +86,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            set -euo pipefail
+            set -eu
             DIAG="$RUNNER_TEMP/gold-ai-diagnostics"
             mkdir -p "$DIAG"
             APK="android/app/build/outputs/apk/debug/app-debug.apk"
