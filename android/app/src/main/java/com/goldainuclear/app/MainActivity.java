@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
     private double latestPrice=Double.NaN;
     private long latestQuoteTime=0;
     private boolean hasLiveQuote=false;
+    private long lastSignalEvaluationWallMs=0L;
 
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private TextView text(String value,int size,boolean bold){
@@ -490,8 +491,10 @@ public class MainActivity extends Activity {
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
             feedStatus.setText("مصدر Biquote • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()
                 +" • "+snapshot.candleStatus+" • "+marketSession(latestQuoteTime)
-                +" • آخر تحديث: "+localTime(latestQuoteTime)+" • تحديث تقريبي كل 30 ثانية");
-            refreshChartFromStore();updateSignal();
+                +" • آخر تحديث: "+localTime(latestQuoteTime)+" • السعر عبر بث حي SignalR");
+            refreshChartFromStore();
+            long wallNow=System.currentTimeMillis();
+            if(wallNow-lastSignalEvaluationWallMs>=5000L){lastSignalEvaluationWallMs=wallNow;updateSignal();}
         });
     }
 
