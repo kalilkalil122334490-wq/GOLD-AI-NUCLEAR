@@ -491,7 +491,7 @@ public class MainActivity extends Activity {
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
             feedStatus.setText("مصدر Biquote • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()
                 +" • "+snapshot.candleStatus+" • "+marketSession(latestQuoteTime)
-                +" • آخر تحديث: "+localTime(latestQuoteTime)+" • السعر عبر بث حي SignalR");
+                +" • آخر تحديث: "+localTime(latestQuoteTime)+" • REST احتياطي؛ حالة البث تظهر أعلاه");
             refreshChartFromStore();
             long wallNow=System.currentTimeMillis();
             if(wallNow-lastSignalEvaluationWallMs>=5000L){lastSignalEvaluationWallMs=wallNow;updateSignal();}
