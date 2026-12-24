@@ -157,7 +157,7 @@ final class XausSpotFeed {
                     liveConnecting=false;
                     reconnectAttempt=0;
                 }
-                connection.invoke("Subscribe", Void.class, (Object)new String[]{"XAUUSD"})
+                connection.invoke(Void.class, "Subscribe", new Object[]{new String[]{"XAUUSD"}})
                     .subscribe(() -> { }, error -> scheduleReconnect());
             }, error -> {
                 synchronized(XausSpotFeed.this) {
