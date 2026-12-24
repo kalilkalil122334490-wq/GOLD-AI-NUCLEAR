@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private XausSpotFeed feed;
     private CandlestickChartView chart;
     private TextView priceView, feedStatus, signalView, signalDetails, analystView;
+    private TextView homeSignalView, homeSignalDetails, homeSignalExpiry;
     private TextView tradeRefreshStatus, signalExpiryView, historyView, newsView;
     private GoldNewsFeed.Snapshot latestNews;
     private final Runnable newsRefreshTask = new Runnable() { @Override public void run() { GoldNewsFeed.fetch(snapshot -> { latestNews=snapshot; if(newsView!=null) newsView.setText(snapshot.text); }); uiHandler.postDelayed(this, 15L*60L*1000L); } };
@@ -53,10 +54,12 @@ public class MainActivity extends Activity {
                 if(signalPrefs!=null)signalPrefs.edit().putString("last_direction","WAIT").putLong("expires_at",0L)
                     .putString("last_terminal_status","EXPIRED").apply();
                 if(historyView!=null)historyView.setText(loadSignalHistory());
+                syncHomeSignal();
                 return;
             }
             long seconds = left / 1000L;
             signalExpiryView.setText("الصلاحية المتبقية: " + String.format(Locale.US, "%02d:%02d", seconds / 60L, seconds % 60L) + " • مدة الإشارة 15 دقيقة");
+            syncHomeSignal();
             uiHandler.postDelayed(this, 1000L);
         }
     };
@@ -106,6 +109,14 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> candles=feed.getCandles(selectedTimeframe);
         if(chart!=null)chart.setMarketData(candles,hasLiveQuote?latestPrice:Double.NaN,selectedTimeframe);
     }
+
+    private void syncHomeSignal(){
+        if(homeSignalView==null || signalView==null)return;
+        homeSignalView.setText(signalView.getText());
+        homeSignalView.setTextColor(signalView.getCurrentTextColor());
+        if(homeSignalDetails!=null && signalDetails!=null)homeSignalDetails.setText(signalDetails.getText());
+        if(homeSignalExpiry!=null && signalExpiryView!=null)homeSignalExpiry.setText(signalExpiryView.getText());
+    }
     private void updateSignal(){
         if(feed==null||signalView==null)return;
         java.util.List<XausSpotFeed.Candle> m1=feed.getCandles("M1");
@@ -135,6 +146,7 @@ public class MainActivity extends Activity {
             }
             if(analystView!=null) analystView.setText(r.diagnostics+"\nحالة السعر: لا يوجد سعر حي مؤكد؛ لا تصدر توصية اعتماداً على البيانات المخزنة.");
             if(historyView!=null) historyView.setText(loadSignalHistory());
+            syncHomeSignal();
             return;
         }
         // Once issued, keep the original signal and its levels until its stop/invalidation
@@ -212,6 +224,7 @@ public class MainActivity extends Activity {
         }
         if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمجلس 100 محلل خوارزمي يفحص حتى 400 شمعة في الأطر السبعة M1/M5/M15/M30/H1/H4/D1. يشترط توافقها جميعاً. Biquote مصدر استرشادي وليس حساب JustMarkets.");
         if(historyView!=null) historyView.setText(loadSignalHistory());
+        syncHomeSignal();
     }
 
     private String newsWarning(String direction){
@@ -402,10 +415,19 @@ public class MainActivity extends Activity {
         LinearLayout row2=new LinearLayout(this);row2.setOrientation(LinearLayout.HORIZONTAL);
         addTimeframe(row2,"H1","H1");addTimeframe(row2,"H4","H4");addTimeframe(row2,"D1","D1");chartScreen.addView(row2);
         chart=new CandlestickChartView(this);
-        chart.setMinimumHeight(dp(360));
+        chart.setMinimumHeight(dp(320));
         chart.setContentDescription("مخطط شموع الذهب XAUUSD");
         chart.setBackgroundColor(0xFF0F1B2D);
-        chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(430)));
+        chartScreen.addView(chart,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(350)));
+        LinearLayout quickSignalCard=new LinearLayout(this);quickSignalCard.setOrientation(LinearLayout.VERTICAL);
+        quickSignalCard.setPadding(dp(8),dp(6),dp(8),dp(6));quickSignalCard.setBackgroundColor(0xFF17263A);
+        LinearLayout.LayoutParams quickSignalParams=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+        quickSignalParams.setMargins(0,dp(6),0,dp(6));quickSignalCard.setLayoutParams(quickSignalParams);
+        homeSignalExpiry=text("الصلاحية: لا توجد توصية نشطة",12,false);quickSignalCard.addView(homeSignalExpiry);
+        homeSignalView=text("التوصية الحالية: انتظار البيانات",18,true);homeSignalView.setTextColor(0xFF64748B);quickSignalCard.addView(homeSignalView);
+        homeSignalDetails=text("ننتظر اكتمال السعر والشموع وتوافق الأطر الزمنية.",12,false);
+        homeSignalDetails.setMaxLines(3);homeSignalDetails.setEllipsize(android.text.TextUtils.TruncateAt.END);quickSignalCard.addView(homeSignalDetails);
+        chartScreen.addView(quickSignalCard);
         LinearLayout zoomControls=new LinearLayout(this);zoomControls.setOrientation(LinearLayout.HORIZONTAL);
         Button zoomIn=new Button(this);zoomIn.setText("تكبير +");zoomIn.setAllCaps(false);zoomIn.setTextColor(0xFF101820);zoomIn.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFFFD166));
         Button zoomOut=new Button(this);zoomOut.setText("تصغير −");zoomOut.setAllCaps(false);zoomOut.setTextColor(0xFF101820);zoomOut.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFFFD166));
