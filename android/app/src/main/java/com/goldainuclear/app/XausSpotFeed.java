@@ -161,7 +161,7 @@ final class XausSpotFeed {
                     reconnectAttempt=0;
                 }
                 connection.invoke(Void.class, "Subscribe", new Object[]{new String[]{"XAUUSD"}})
-                    .subscribe(() -> Log.i("GoldLiveFeed","SignalR connected; XAUUSD subscription accepted"),
+                    .subscribe(ignored -> Log.i("GoldLiveFeed","SignalR connected; XAUUSD subscription accepted"),
                         error -> { Log.w("GoldLiveFeed","XAUUSD subscription failed",error); scheduleReconnect(); });
             }, error -> {
                 synchronized(XausSpotFeed.this) {
