@@ -81,6 +81,7 @@ jobs:
             adb shell am force-stop com.goldainuclear.app || true
             adb shell monkey -p com.goldainuclear.app 1
             sleep 8
+            adb logcat -d -s GoldLiveFeed:I GoldLiveFeed:W || true
             if adb logcat -d -t 3000 | grep -E "FATAL EXCEPTION|Process: com.goldainuclear.app"; then
               echo "App launch crash detected"
               exit 1
