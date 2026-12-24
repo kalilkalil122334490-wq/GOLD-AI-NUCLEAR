@@ -6,6 +6,11 @@ import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonArray;
+import com.microsoft.signalr.HubConnection;
+import com.microsoft.signalr.HubConnectionBuilder;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -80,13 +85,18 @@ final class XausSpotFeed {
     private boolean running=false, inFlight=false, refreshRequested=false;
     private double latestPrice=Double.NaN, latestBid=Double.NaN, latestAsk=Double.NaN, latestSpread=Double.NaN;
     private long latestTimestamp=0;
+    private HubConnection liveConnection;
+    private boolean liveConnecting=false;
+    private int reconnectAttempt=0;
+    private long lastLiveUiPublishAt=0L;
+    private final Runnable reconnectTask=() -> connectLiveStream();
 
     XausSpotFeed(Context context) { }
 
     synchronized void start(String selectedTimeframe, Callback listener) {
         timeframe=selectedTimeframe; callback=listener;
         if(running) return;
-        running=true; poll();
+        running=true; connectLiveStream(); poll();
     }
 
     void setTimeframe(String selectedTimeframe) {
@@ -117,7 +127,125 @@ final class XausSpotFeed {
     }
 
     void stop() {
-        running=false; handler.removeCallbacks(pollTask);
+        running=false;
+        handler.removeCallbacks(pollTask);
+        handler.removeCallbacks(reconnectTask);
+        HubConnection old;
+        synchronized(this) { old=liveConnection; liveConnection=null; liveConnecting=false; }
+        if(old!=null) old.stop();
+    }
+
+    private void connectLiveStream() {
+        synchronized(this) {
+            if(!running || liveConnecting || liveConnection!=null) return;
+            liveConnecting=true;
+        }
+        final HubConnection connection;
+        try {
+            connection=HubConnectionBuilder.create("https://biquote.io/hubs/tick").build();
+            connection.on("ReceiveTick", (JsonElement payload) -> handleLiveTick(payload), JsonElement.class);
+            connection.onClosed(error -> {
+                synchronized(XausSpotFeed.this) {
+                    if(liveConnection==connection) liveConnection=null;
+                    liveConnecting=false;
+                }
+                scheduleReconnect();
+            });
+            synchronized(this) { liveConnection=connection; }
+            connection.start().subscribe(() -> {
+                synchronized(XausSpotFeed.this) {
+                    liveConnecting=false;
+                    reconnectAttempt=0;
+                }
+                connection.invoke("Subscribe", Void.class, (Object)new String[]{"XAUUSD"})
+                    .subscribe(() -> { }, error -> scheduleReconnect());
+            }, error -> {
+                synchronized(XausSpotFeed.this) {
+                    if(liveConnection==connection) liveConnection=null;
+                    liveConnecting=false;
+                }
+                scheduleReconnect();
+            });
+        } catch(Exception error) {
+            synchronized(this) { liveConnecting=false; liveConnection=null; }
+            scheduleReconnect();
+        }
+    }
+
+    private void scheduleReconnect() {
+        long delay;
+        synchronized(this) {
+            if(!running) return;
+            reconnectAttempt=Math.min(reconnectAttempt+1,6);
+            delay=Math.min(60000L, 2000L << (reconnectAttempt-1));
+        }
+        handler.removeCallbacks(reconnectTask);
+        handler.postDelayed(reconnectTask,delay);
+    }
+
+    private void handleLiveTick(JsonElement payload) {
+        try {
+            JsonElement item=payload;
+            if(item!=null && item.isJsonArray()) {
+                JsonArray array=item.getAsJsonArray();
+                if(array.size()==0) return;
+                item=array.get(0);
+            }
+            if(item==null || !item.isJsonObject()) return;
+            JsonObject tick=item.getAsJsonObject();
+            if(tick.has("symbol") && !"XAUUSD".equalsIgnoreCase(tick.get("symbol").getAsString())) return;
+            double bid=jsonNumber(tick,"bid"), ask=jsonNumber(tick,"ask");
+            double mid=jsonNumber(tick,"mid");
+            if(!finite(mid) && finite(bid) && finite(ask)) mid=(bid+ask)/2.0;
+            if(!finite(mid)||mid<=0||!finite(bid)||!finite(ask)||bid<=0||ask<bid) return;
+            long ts=parseIso(tick.has("timestamp")?tick.get("timestamp").getAsString():"");
+            long now=System.currentTimeMillis()/1000L;
+            if(ts<=0||ts>now||now-ts>120) return;
+            synchronized(this) {
+                if(ts<latestTimestamp) return;
+                latestPrice=mid; latestBid=bid; latestAsk=ask; latestSpread=ask-bid; latestTimestamp=ts;
+                applyLiveQuoteToCachedBars(mid,ts);
+            }
+            long wall=System.currentTimeMillis();
+            if(wall-lastLiveUiPublishAt<1000L) return;
+            lastLiveUiPublishAt=wall;
+            String selected;
+            List<Candle> selectedBars;
+            synchronized(this) {
+                selected=timeframe;
+                selectedBars=new ArrayList<>(bars.containsKey(selected)?bars.get(selected):Collections.emptyList());
+            }
+            Snapshot snapshot=new Snapshot(mid,ts,bid,ask,ask-bid,selectedBars,
+                "بث مباشر عبر SignalR • شموع "+selected, true, null);
+            MAIN.post(() -> {
+                if(callback!=null && running) callback.onUpdate(snapshot,null);
+            });
+        } catch(Exception ignored) { }
+    }
+
+    private static double jsonNumber(JsonObject obj,String key) {
+        try { return obj.has(key)&&!obj.get(key).isJsonNull()?obj.get(key).getAsDouble():Double.NaN; }
+        catch(Exception e) { return Double.NaN; }
+    }
+
+    private void applyLiveQuoteToCachedBars(double mid,long ts) {
+        String[] names={"M1","M5","M15","M30","H1","H4","D1"};
+        long[] periods={60L,300L,900L,1800L,3600L,14400L,86400L};
+        for(int i=0;i<names.length;i++) {
+            List<Candle> existing=bars.get(names[i]);
+            if(existing==null) continue;
+            long bucket=(ts/periods[i])*periods[i];
+            ArrayList<Candle> merged=new ArrayList<>(existing);
+            if(!merged.isEmpty()&&merged.get(merged.size()-1).timestamp==bucket) {
+                Candle last=merged.get(merged.size()-1);
+                merged.set(merged.size()-1,new Candle(bucket,last.open,Math.max(last.high,mid),
+                    Math.min(last.low,mid),mid,last.samples+1,last.fullOhlc));
+            } else if(merged.isEmpty()||merged.get(merged.size()-1).timestamp<bucket) {
+                merged.add(new Candle(bucket,mid,mid,mid,mid,1,false));
+            }
+            if(merged.size()>1000) merged=new ArrayList<>(merged.subList(merged.size()-1000,merged.size()));
+            bars.put(names[i],merged);
+        }
     }
 
     private final Runnable pollTask=this::poll;
@@ -197,41 +325,8 @@ final class XausSpotFeed {
                 }
             }
 
-            // Overlay the latest validated quote into the active candle for every timeframe.
-            // If the provider has not published the current bucket yet, keep a clearly
-            // provisional sampled candle; it is marked fullOhlc=false and the signal engine
-            // excludes it from closed-candle analysis.
             if (quoteError == null && finite(mid) && ts > 0) {
-                synchronized (this) {
-                    String[] names = new String[]{"M1","M5","M15","M30","H1","H4","D1"};
-                    long[] seconds = new long[]{60L,300L,900L,1800L,3600L,14400L,86400L};
-                    for (int f = 0; f < names.length; f++) {
-                        String name = names[f];
-                        List<Candle> existing = bars.get(name);
-                        if (existing == null) continue;
-                        long bucket = (ts / seconds[f]) * seconds[f];
-                        ArrayList<Candle> merged = new ArrayList<>(existing);
-                        if (!merged.isEmpty() && merged.get(merged.size()-1).timestamp == bucket) {
-                            Candle last = merged.get(merged.size()-1);
-                            merged.set(merged.size()-1, new Candle(bucket, last.open,
-                                Math.max(last.high, mid), Math.min(last.low, mid), mid,
-                                last.samples, last.fullOhlc));
-                        } else if (merged.isEmpty() || merged.get(merged.size()-1).timestamp < bucket) {
-                            double open = mid;
-                            if (!merged.isEmpty() && merged.get(merged.size()-1).fullOhlc) {
-                                // The first observed quote in a new bucket initializes its open.
-                                open = mid;
-                            } else if (!merged.isEmpty()
-                                    && merged.get(merged.size()-1).timestamp == bucket) {
-                                open = merged.get(merged.size()-1).open;
-                            }
-                            merged.add(new Candle(bucket, open, mid, mid, mid, 1, false));
-                        }
-                        if (merged.size() > 1000)
-                            merged = new ArrayList<>(merged.subList(merged.size()-1000, merged.size()));
-                        bars.put(name, merged);
-                    }
-                }
+                synchronized (this) { applyLiveQuoteToCachedBars(mid,ts); }
             }
 
             List<Candle> selectedBars;
