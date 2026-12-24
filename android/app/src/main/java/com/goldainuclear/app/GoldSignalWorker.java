@@ -75,16 +75,44 @@ public final class GoldSignalWorker extends Worker {
             long oldExpiry = prefs.getLong("expires_at", 0L);
             long nowMs = System.currentTimeMillis();
 
-            if (("BUY".equals(oldDirection) || "SELL".equals(oldDirection)) && oldExpiry > nowMs) {
-                double oldStop = parseDouble(prefs.getString("active_stop", "NaN"));
-                boolean invalidated = ("BUY".equals(oldDirection) && price <= oldStop)
-                        || ("SELL".equals(oldDirection) && price >= oldStop);
-                if (!invalidated) return Result.success();
+            if ("BUY".equals(oldDirection) || "SELL".equals(oldDirection)) {
+                if (oldExpiry > nowMs) {
+                    boolean buy = "BUY".equals(oldDirection);
+                    double oldStop = parseDouble(prefs.getString("active_stop", "NaN"));
+                    double oldTarget1 = parseDouble(prefs.getString("active_target1", "NaN"));
+                    double oldTarget2 = parseDouble(prefs.getString("active_target2", "NaN"));
+                    boolean invalidated = finite(oldStop) && (buy ? price <= oldStop : price >= oldStop);
+                    if (invalidated) {
+                        prefs.edit().putString("last_direction", "WAIT").putLong("expires_at", 0L)
+                                .putString("last_terminal_status", "INVALIDATED")
+                                .putLong("invalidated_at", nowMs).apply();
+                        post(context, "تم إبطال توصية " + oldDirection,
+                                "وصل سعر الذهب إلى مستوى وقف/إبطال التوصية.");
+                        return Result.success();
+                    }
+                    boolean target2Hit = finite(oldTarget2) && (buy ? price >= oldTarget2 : price <= oldTarget2);
+                    if (target2Hit) {
+                        prefs.edit().putString("last_direction", "WAIT").putLong("expires_at", 0L)
+                                .putString("last_terminal_status", "TARGET2")
+                                .putLong("target2_at", nowMs).apply();
+                        post(context, "تحقق الهدف الثاني • " + oldDirection,
+                                "وصل السعر إلى الهدف الثاني المحفوظ للتوصية.");
+                        return Result.success();
+                    }
+                    boolean target1Hit = finite(oldTarget1) && (buy ? price >= oldTarget1 : price <= oldTarget1);
+                    if (target1Hit && !prefs.getBoolean("target1_notified", false)) {
+                        prefs.edit().putBoolean("target1_notified", true)
+                                .putLong("target1_at", nowMs).apply();
+                        post(context, "تحقق الهدف الأول • " + oldDirection,
+                                "وصل السعر إلى الهدف الأول. راقب الوقف والهدف الثاني.");
+                    }
+                    return Result.success();
+                }
                 prefs.edit().putString("last_direction", "WAIT").putLong("expires_at", 0L)
-                        .putString("last_terminal_status", "INVALIDATED")
-                        .putLong("invalidated_at", nowMs).apply();
-                post(context, "تم إبطال توصية " + oldDirection,
-                        "وصل سعر الذهب إلى مستوى الإبطال المحفوظ.");
+                        .putString("last_terminal_status", "EXPIRED")
+                        .putLong("expired_at", nowMs).apply();
+                post(context, "انتهت صلاحية توصية " + oldDirection,
+                        "انتهت مدة التوصية؛ لا تستخدم مستوياتها كدخول جديد.");
             }
 
             long expiry = nowMs + 15L * 60L * 1000L;
@@ -102,7 +130,8 @@ public final class GoldSignalWorker extends Worker {
                     .putString("active_target2", Double.toString(signal.target2))
                     .putString("active_details", detail)
                     .putLong("active_issued_at", quoteTime * 1000L)
-                    .putString("last_terminal_status", "ACTIVE").apply();
+                    .putString("last_terminal_status", "ACTIVE")
+                    .putBoolean("target1_notified", false).apply();
             post(context, "GOLD AI NUCLEAR • " + signal.direction,
                     "دخول " + fmt(signal.entry) + " • وقف " + fmt(signal.stop)
                             + " • الأهداف " + fmt(signal.target1) + " / " + fmt(signal.target2)
