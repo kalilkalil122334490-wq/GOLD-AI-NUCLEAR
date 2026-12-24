@@ -281,8 +281,14 @@ final class XausSpotFeed {
                     throw new IllegalStateException("توقيت سعر XAUUSD غير حديث");
                 spread=ask-bid;
                 synchronized(this) {
-                    latestPrice=mid; latestBid=bid; latestAsk=ask;
-                    latestSpread=spread; latestTimestamp=ts;
+                    if (ts > latestTimestamp) {
+                        latestPrice=mid; latestBid=bid; latestAsk=ask;
+                        latestSpread=spread; latestTimestamp=ts;
+                    } else if (latestTimestamp > 0) {
+                        // Never let a slower REST response overwrite a newer streamed tick.
+                        mid=latestPrice; bid=latestBid; ask=latestAsk;
+                        spread=latestSpread; ts=latestTimestamp;
+                    }
                 }
             } catch(Exception ex) {
                 quoteError=ex.getMessage()==null?"تعذر الاتصال بمصدر Biquote":ex.getMessage();
