@@ -349,6 +349,10 @@ final class CandlestickChartView extends View {
             }
         }
 
+        // Overlay standard EMA 20/50/200 using the full available history for stable values.
+        drawMovingAverages(canvas, drawCandles, start, end, left, right, top, bottom, low, range);
+        drawConsolidationZone(canvas, drawCandles, start, end, left, right, top, bottom, low, range);
+
         if (panOffset == 0 && !Double.isNaN(quotePrice) && quotePrice > 0) {
             float yQuote = bottom - (float)((quotePrice - low) / range) * (bottom - top);
             paint.setColor(0xFF2475C7);
@@ -360,5 +364,74 @@ final class CandlestickChartView extends View {
             canvas.drawText(String.format(java.util.Locale.US, "SPOT %.2f", quotePrice),
                 left + 4f, Math.max(top + 11f, yQuote - 5f), paint);
         }
+    }
+
+    private void drawMovingAverages(Canvas canvas, List<XausSpotFeed.Candle> data,
+            int start, int end, float left, float right, float top, float bottom,
+            double minPrice, double priceRange) {
+        int[] periods = {20, 50, 200};
+        int[] colors = {0xFFFFD166, 0xFF38BDF8, 0xFFC084FC};
+        for (int k = 0; k < periods.length; k++) {
+            int period = periods[k];
+            if (end - start < 3 || data.size() < period) continue;
+            double alpha = 2.0 / (period + 1.0);
+            double ema = data.get(0).close;
+            android.graphics.Path path = new android.graphics.Path();
+            boolean begun = false;
+            float slot = (right - left) / Math.max(1, end - start);
+            for (int i = 1; i < end; i++) {
+                ema = data.get(i).close * alpha + ema * (1.0 - alpha);
+                if (i < start) continue;
+                float x = left + slot * (i - start + 0.5f);
+                float y = bottom - (float)((ema - minPrice) / priceRange) * (bottom - top);
+                if (!begun) { path.moveTo(x, y); begun = true; }
+                else path.lineTo(x, y);
+            }
+            if (begun) {
+                paint.setColor(colors[k]);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(1.4f));
+                paint.setPathEffect(null);
+                canvas.drawPath(path, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
+        }
+        paint.setTextSize(dp(9));
+        paint.setColor(0xFFFFD166); canvas.drawText("EMA20", left + dp(4), bottom - dp(7), paint);
+        paint.setColor(0xFF38BDF8); canvas.drawText("EMA50", left + dp(48), bottom - dp(7), paint);
+        paint.setColor(0xFFC084FC); canvas.drawText("EMA200", left + dp(92), bottom - dp(7), paint);
+    }
+
+    private void drawConsolidationZone(Canvas canvas, List<XausSpotFeed.Candle> data,
+            int start, int end, float left, float right, float top, float bottom,
+            double minPrice, double priceRange) {
+        int n = end - start;
+        if (n < 20) return;
+        int first = end - 20;
+        double zoneHigh = -Double.MAX_VALUE, zoneLow = Double.MAX_VALUE, atrSum = 0;
+        for (int i = first; i < end; i++) {
+            XausSpotFeed.Candle candle = data.get(i);
+            zoneHigh = Math.max(zoneHigh, candle.high);
+            zoneLow = Math.min(zoneLow, candle.low);
+            atrSum += candle.high - candle.low;
+        }
+        double averageRange = atrSum / 20.0;
+        // Only label a compact 20-bar range as consolidation; avoid drawing a box on broad trends.
+        if (zoneHigh - zoneLow > averageRange * 3.2) return;
+        float slot = (right - left) / n;
+        float x1 = left + slot * (first - start);
+        float x2 = right;
+        float y1 = bottom - (float)((zoneHigh - minPrice) / priceRange) * (bottom - top);
+        float y2 = bottom - (float)((zoneLow - minPrice) / priceRange) * (bottom - top);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x2638BDF8);
+        canvas.drawRect(new RectF(x1, y1, x2, y2), paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(1f);
+        paint.setColor(0xFF38BDF8);
+        canvas.drawRect(new RectF(x1, y1, x2, y2), paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTextSize(dp(9));
+        canvas.drawText("منطقة تماسك", x1 + dp(3), Math.max(top + dp(10), y1 - dp(3)), paint);
     }
 }
