@@ -82,11 +82,11 @@ jobs:
             APK="android/app/build/outputs/apk/debug/app-debug.apk"
             adb wait-for-device
             for i in $(seq 1 90); do
-              STATE="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')"
+              STATE="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
               [ "$STATE" = "1" ] && break
               sleep 2
             done
-            [ "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1" ]
+            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]
             adb install -r "$APK" | tee "$RUNNER_TEMP/gold-ai-diagnostics/install.txt"
             adb logcat -c
             adb shell am force-stop com.goldainuclear.app || true
