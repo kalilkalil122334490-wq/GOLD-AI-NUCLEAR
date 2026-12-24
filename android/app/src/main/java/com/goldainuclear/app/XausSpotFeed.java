@@ -170,7 +170,21 @@ final class XausSpotFeed {
             for(String frame:frames) {
                 try {
                     List<Candle> loaded=pending.get(frame).get();
-                    if(!loaded.isEmpty()) synchronized(this) { bars.put(frame,loaded); }
+                    if(!loaded.isEmpty()) synchronized(this) {
+                        ArrayList<Candle> refreshed = new ArrayList<>(loaded);
+                        List<Candle> previous = bars.get(frame);
+                        long period = frameSeconds(frame);
+                        long liveBucket = ts > 0 ? (ts / period) * period : -1L;
+                        if (previous != null && !previous.isEmpty() && liveBucket > 0) {
+                            Candle sampled = previous.get(previous.size()-1);
+                            if (!sampled.fullOhlc && sampled.timestamp == liveBucket
+                                    && (refreshed.isEmpty()
+                                        || refreshed.get(refreshed.size()-1).timestamp < liveBucket)) {
+                                refreshed.add(sampled);
+                            }
+                        }
+                        bars.put(frame,refreshed);
+                    }
                     else {
                         if(candleErrors.length()>0) candleErrors.append(" • ");
                         candleErrors.append(frame).append(": لا توجد شموع في الاستجابة");
@@ -299,6 +313,14 @@ final class XausSpotFeed {
             if(d!=null&&p.getIndex()==value.length()) return d.getTime()/1000L;
         } catch(Exception ignored) { }
         return 0;
+    }
+    private static long frameSeconds(String frame) {
+        switch(frame) {
+            case "M1": return 60L; case "M5": return 300L; case "M15": return 900L;
+            case "M30": return 1800L; case "H1": return 3600L;
+            case "H4": return 14400L; case "D1": return 86400L;
+            default: return 900L;
+        }
     }
     private static boolean validOhlc(double o,double h,double l,double c) {
         return finite(o)&&finite(h)&&finite(l)&&finite(c)&&l>0&&h>=l&&o>=l&&o<=h&&c>=l&&c<=h;
