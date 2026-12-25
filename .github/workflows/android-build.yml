@@ -87,7 +87,6 @@ jobs:
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim
           pre-emulator-launch-script: adb start-server
           script: |
-            adb start-server
             set -eu
             DIAG="$RUNNER_TEMP/gold-ai-diagnostics"
             mkdir -p "$DIAG"
