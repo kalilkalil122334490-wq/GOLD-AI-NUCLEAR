@@ -41,8 +41,8 @@ final class CandlestickChartView extends View {
     }
 
     private int visibleCount() {
-        // Default shows 110 readable bars; zooming out can reveal up to 1,000 real provider candles.
-        return Math.max(20, Math.min(1000, Math.round(110f / zoom)));
+        // Default shows 220 readable bars; zooming out can reveal up to 1,000 real provider candles.
+        return Math.max(20, Math.min(1000, Math.round(220f / zoom)));
     }
 
     private void clampPan() {
