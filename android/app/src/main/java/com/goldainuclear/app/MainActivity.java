@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
                    .append(stats.losses).append(" خسارة • Wilson 95%: ").append(probability.lowerBoundText)
                    .append(" • عينات محسومة: ").append(stats.completedSamples())
                    .append(" • ملتبسة مستبعدة: ").append(stats.ambiguous)
-                   .append(" • بلا تفعيل: ").append(stats.noTrigger).append("\\n");
+                   .append(" • بلا تفعيل: ").append(stats.noTrigger).append("\n");
                 if(plan!=null){
                     String status=prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name());
                     out.append("  الحالة: ").append(status)
@@ -192,7 +192,7 @@ public class MainActivity extends Activity {
                        .append(" | TP3 ").append(fmt(plan.tp3)).append("\\n")
                        .append("  TP4 ").append(fmt(plan.tp4)).append(" | TP5 ").append(fmt(plan.tp5))
                        .append(" | TP6 ").append(fmt(plan.tp6)).append("\\n")
-                       .append("  انتهاء الصلاحية: ").append(localTime(plan.expiresAtMillis/1000L)).append("\\n");
+                       .append("  انتهاء الصلاحية: ").append(localTime(plan.expiresAtMillis/1000L)).append("\n");
                 } else if(!probability.eligible){
                     out.append("  لا تُعرض خطة: يلزم 50 عينة محسومة وحد Wilson السفلي 95% ≥80%.\\n");
                 } else if(issued>0L){
