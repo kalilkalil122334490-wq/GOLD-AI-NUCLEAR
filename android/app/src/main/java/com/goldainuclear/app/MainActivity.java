@@ -131,24 +131,77 @@ public class MainActivity extends Activity {
         if(homeSignalDetails!=null && signalDetails!=null)homeSignalDetails.setText(signalDetails.getText());
         if(homeSignalExpiry!=null && signalExpiryView!=null)homeSignalExpiry.setText(signalExpiryView.getText());
     }
-    /** Replays only historical M15 OHLC; these are calibration samples, never broker orders. */
+    /** Historical M15 calibration and local informational pending-plan lifecycle. */
     private void updatePendingShadowCalibration(java.util.List<XausSpotFeed.Candle> candles){
         if(pendingCalibrationView==null)return;
-        StringBuilder out=new StringBuilder("إعادة تشغيل تاريخية مستقلة • M15 • صلاحية شمعة واحدة (15 دقيقة)\n");
+        android.content.SharedPreferences prefs=getSharedPreferences("gold_pending_plans",MODE_PRIVATE);
+        StringBuilder out=new StringBuilder("معايرة تاريخية M15 • صلاحية الخطة 15 دقيقة • لا تُرسل أوامر إلى XM/MT5\\n");
+        double atr=PendingOrderShadowSimulator.latestCompletedAtr(candles);
         for(PendingOrderPlan.Type type:PendingOrderPlan.Type.values()){
+            String key=type.name();
             try{
                 PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(candles,type,"M15",1);
-                TradeWinProbabilityGate.Result p=stats.probability();
-                out.append(type.name()).append(": ")
-                   .append(stats.wins).append(" نجاح / ").append(stats.losses).append(" خسارة")
-                   .append(" • Wilson 95%: ").append(p.lowerBoundText)
+                TradeWinProbabilityGate.Result probability=stats.probability();
+                String prefix=key+"_";
+                long issued=prefs.getLong(prefix+"issued",0L);
+                PendingOrderPlan plan=null;
+                if(issued==0L && probability.eligible && hasLiveQuote && Double.isFinite(atr) && atr>0){
+                    plan=PendingOrderPlanFactory.create(type,stats,latestPrice,atr,System.currentTimeMillis(),
+                        "مستوى تفعيل محسوب من ATR(14) وسجل M15 التاريخي لهذا النوع",
+                        "إلغاء إذا بلغ السعر وقف الخسارة قبل التفعيل أو انتهت الصلاحية");
+                    android.content.SharedPreferences.Editor edit=prefs.edit()
+                        .putLong(prefix+"issued",plan.issuedAtMillis).putLong(prefix+"expires",plan.expiresAtMillis)
+                        .putInt(prefix+"wins",stats.wins).putInt(prefix+"losses",stats.losses)
+                        .putString(prefix+"status",PendingOrderPlan.Status.PENDING.name())
+                        .putFloat(prefix+"trigger",(float)plan.trigger).putFloat(prefix+"stop",(float)plan.stop)
+                        .putFloat(prefix+"tp1",(float)plan.tp1).putFloat(prefix+"tp2",(float)plan.tp2)
+                        .putFloat(prefix+"tp3",(float)plan.tp3).putFloat(prefix+"tp4",(float)plan.tp4)
+                        .putFloat(prefix+"tp5",(float)plan.tp5).putFloat(prefix+"tp6",(float)plan.tp6);
+                    edit.apply();
+                } else if(issued>0L){
+                    int wins=prefs.getInt(prefix+"wins",0),losses=prefs.getInt(prefix+"losses",0);
+                    PendingOrderCalibration.Result savedCalibration=PendingOrderCalibration.evaluate(type,wins,losses);
+                    if(savedCalibration.eligible()){
+                        plan=new PendingOrderPlan(type,savedCalibration,
+                            prefs.getFloat(prefix+"trigger",Float.NaN),prefs.getFloat(prefix+"stop",Float.NaN),
+                            prefs.getFloat(prefix+"tp1",Float.NaN),prefs.getFloat(prefix+"tp2",Float.NaN),
+                            prefs.getFloat(prefix+"tp3",Float.NaN),prefs.getFloat(prefix+"tp4",Float.NaN),
+                            prefs.getFloat(prefix+"tp5",Float.NaN),prefs.getFloat(prefix+"tp6",Float.NaN),
+                            issued,prefs.getLong(prefix+"expires",0L),
+                            "مستوى تفعيل محسوب من ATR(14) وسجل M15 التاريخي لهذا النوع",
+                            "إلغاء إذا بلغ السعر وقف الخسارة قبل التفعيل أو انتهت الصلاحية");
+                        PendingOrderPlan.Status status=PendingOrderPlan.Status.valueOf(
+                            prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name()));
+                        if(status==PendingOrderPlan.Status.PENDING && hasLiveQuote){
+                            status=plan.evaluate(latestPrice,System.currentTimeMillis());
+                            prefs.edit().putString(prefix+"status",status.name()).apply();
+                        }
+                    }
+                }
+                out.append(key).append(": ").append(stats.wins).append(" نجاح / ")
+                   .append(stats.losses).append(" خسارة • Wilson 95%: ").append(probability.lowerBoundText)
                    .append(" • عينات محسومة: ").append(stats.completedSamples())
                    .append(" • ملتبسة مستبعدة: ").append(stats.ambiguous)
-                   .append(" • بلا تفعيل: ").append(stats.noTrigger).append("\n");
-                if(!p.eligible)out.append("  غير مؤهل للعرض (يلزم 50 عينة وحد Wilson لا يقل عن 80%).\\n");
-                else out.append("  اجتاز بوابة المعايرة التاريخية لهذا النوع فقط.\\n");
+                   .append(" • بلا تفعيل: ").append(stats.noTrigger).append("\\n");
+                if(plan!=null){
+                    String status=prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name());
+                    out.append("  الحالة: ").append(status)
+                       .append(" • التفعيل: ").append(fmt(plan.trigger))
+                       .append(" • SL: ").append(fmt(plan.stop)).append("\\n")
+                       .append("  TP1 ").append(fmt(plan.tp1)).append(" | TP2 ").append(fmt(plan.tp2))
+                       .append(" | TP3 ").append(fmt(plan.tp3)).append("\\n")
+                       .append("  TP4 ").append(fmt(plan.tp4)).append(" | TP5 ").append(fmt(plan.tp5))
+                       .append(" | TP6 ").append(fmt(plan.tp6)).append("\\n")
+                       .append("  انتهاء الصلاحية: ").append(localTime(plan.expiresAtMillis/1000L)).append("\\n");
+                } else if(!probability.eligible){
+                    out.append("  لا تُعرض خطة: يلزم 50 عينة محسومة وحد Wilson السفلي 95% ≥80%.\\n");
+                } else if(issued>0L){
+                    out.append("  توجد خطة محفوظة؛ لم تُستعد لأن معايرتها الحالية غير مؤهلة.\\n");
+                } else {
+                    out.append("  لا توجد خطة جديدة: يلزم سعر حي وATR مكتمل.\\n");
+                }
             }catch(Exception error){
-                out.append(type.name()).append(": بيانات OHLC غير صالحة؛ لا عينات.\\n");
+                out.append(key).append(": تعذر التحقق من سجل OHLC؛ لا تُنشأ خطة.\\n");
             }
         }
         pendingCalibrationView.setText(out.toString());
@@ -557,7 +610,7 @@ public class MainActivity extends Activity {
         section(signalsScreen,"شروط التوصية","يشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات في M1 وM5 وM15، مع مراجعة مجلس المحللين للأطر السبعة M1 وM5 وM15 وM30 وH1 وH4 وD1. لا تصدر BUY/SELL إلا إذا اتفقت الأطر السبعة والمجالات المتخصصة، وكان السعر حياً؛ وإلا فالقرار WAIT.");
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
-        section(signalsScreen,"خطط الأوامر المعلقة • معايرة مستقلة","الأنواع الأربعة: BUY LIMIT وSELL LIMIT وBUY STOP وSELL STOP. لكل نوع سجل نتائج مستقل ولا تُنقل إليه نتائج الصفقات المباشرة أو الأنواع الأخرى. لن تظهر خطة قبل 50 نتيجة مكتملة متجانسة على الأقل واجتياز الحد الأدنى لفاصل Wilson عند 80%، مع سعر تفعيل ووقف وTP1–TP6 وسبب الدخول والإبطال والصلاحية. نموذج التحقق الحسابي اختُبر، لكن سجل نتائج هذه الأنواع وواجهة إنشاء/متابعة الخطط لم يكتمل ربطهما بعد؛ لذلك لا توجد حالياً خطة معلقة معتمدة ولا تنفيذ أوامر على XM.");
+        section(signalsScreen,"خطط الأوامر المعلقة • معايرة مستقلة","تُعاد معايرة BUY LIMIT وSELL LIMIT وBUY STOP وSELL STOP كلٌ على حدة من شموع M15 التاريخية. لا تُعرض خطة إلا بعد 50 نتيجة محسومة على الأقل واجتياز Wilson 95% عند 80%. تُحفظ مستويات التفعيل وSL وTP1–TP6 والحالة محلياً، والخطط تحليلية فقط ولا تُرسل إلى XM/MT5.");
         pendingCalibrationView=text("بانتظار شموع M15 مكتملة لإعادة التشغيل التاريخية…",12,false);
         signalsScreen.addView(pendingCalibrationView);
         newsView=text("جارٍ جلب عناوين الأخبار الاقتصادية المجانية…",13,false);
