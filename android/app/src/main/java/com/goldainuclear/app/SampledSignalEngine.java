@@ -20,11 +20,12 @@ final class SampledSignalEngine {
             this.confidence=confidence;this.entry=entry;this.stop=stop;
             this.target1=target1;this.target2=target2;
             String side=("BUY".equals(direction)||"SELL".equals(direction))?direction:candidateDirection;
-            double step=Math.abs(target2-target1);
-            this.target3=step>0?target2+("BUY".equals(side)?step:-step):0;
-            this.target4=step>0?target2+("BUY".equals(side)?2*step:-2*step):0;
-            this.target5=step>0?target2+("BUY".equals(side)?3*step:-3*step):0;
-            this.target6=step>0?target2+("BUY".equals(side)?4*step:-4*step):0;
+            double step=target2>0?Math.abs(target2-target1):Math.abs(target1-entry);
+            double base=target2>0?target2:target1;
+            this.target3=step>0?base+("BUY".equals(side)?step:-step):0;
+            this.target4=step>0?base+("BUY".equals(side)?2*step:-2*step):0;
+            this.target5=step>0?base+("BUY".equals(side)?3*step:-3*step):0;
+            this.target6=step>0?base+("BUY".equals(side)?4*step:-4*step):0;
             this.candidateDirection=candidateDirection;
         }
     }
