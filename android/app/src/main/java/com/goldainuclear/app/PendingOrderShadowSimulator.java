@@ -1,0 +1,159 @@
+package com.goldainuclear.app;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Historical, non-executing replay for pending-order calibration.
+ * Uses completed OHLC candles only. ATR for a candidate is calculated exclusively
+ * from candles preceding that candidate; future candles are used only for outcome.
+ * Results are segregated by order type, timeframe and expiry horizon.
+ */
+final class PendingOrderShadowSimulator {
+    static final int ATR_PERIOD = 14;
+    static final double TRIGGER_ATR = 1.5;
+    static final double STOP_ATR = 1.0;
+
+    enum Outcome { WIN, LOSS, AMBIGUOUS, NO_TRIGGER, INSUFFICIENT }
+
+    static final class Stats {
+        final PendingOrderPlan.Type type;
+        final String timeframe;
+        final int expiryBars, wins, losses, ambiguous, noTrigger;
+        final String strategyId;
+        Stats(PendingOrderPlan.Type type, String timeframe, int expiryBars,
+              int wins, int losses, int ambiguous, int noTrigger) {
+            this.type=type; this.timeframe=timeframe; this.expiryBars=expiryBars;
+            this.wins=wins; this.losses=losses; this.ambiguous=ambiguous; this.noTrigger=noTrigger;
+            this.strategyId=strategyKey(type,timeframe,expiryBars);
+        }
+        int completedSamples(){ return wins+losses; }
+        TradeWinProbabilityGate.Result probability(){
+            return TradeWinProbabilityGate.evaluate(wins,losses);
+        }
+    }
+
+    private static final class Candidate {
+        final double trigger, stop, target;
+        Candidate(double trigger,double stop,double target){
+            this.trigger=trigger;this.stop=stop;this.target=target;
+        }
+    }
+
+    static String strategyKey(PendingOrderPlan.Type type,String timeframe,int expiryBars) {
+        if(type==null || !validTimeframe(timeframe) || expiryBars<1)
+            throw new IllegalArgumentException("نوع الأمر والإطار ومدة الصلاحية مطلوبة");
+        return "XAUUSD:PENDING:"+type.name()+":"+timeframe+":ATR14:T"+TRIGGER_ATR
+            +":SL"+STOP_ATR+":TP1-R1:EXP"+expiryBars+":v1";
+    }
+
+    static Stats replay(List<XausSpotFeed.Candle> candles, PendingOrderPlan.Type type,
+                        String timeframe, int expiryBars) {
+        strategyKey(type,timeframe,expiryBars); // validate and freeze the calibration identity
+        if(candles==null || candles.size()<ATR_PERIOD+2)
+            return new Stats(type,timeframe,expiryBars,0,0,0,0);
+
+        List<XausSpotFeed.Candle> bars=new ArrayList<>(candles);
+        validateBars(bars);
+        int wins=0,losses=0,ambiguous=0,noTrigger=0;
+        // One candidate per completed historical candle; no future data enters its levels.
+        for(int i=ATR_PERIOD;i<bars.size()-1;i++) {
+            XausSpotFeed.Candle base=bars.get(i);
+            if(!base.fullOhlc) continue;
+            double atr=atrBefore(bars,i);
+            if(!finite(atr)||atr<=0) continue;
+            Candidate c=buildCandidate(base.close,atr,type);
+            Outcome outcome=evaluateCandidate(bars,i,c,type,expiryBars);
+            switch(outcome) {
+                case WIN: wins++; break;
+                case LOSS: losses++; break;
+                case AMBIGUOUS: ambiguous++; break;
+                case NO_TRIGGER: noTrigger++; break;
+                default: break;
+            }
+        }
+        return new Stats(type,timeframe,expiryBars,wins,losses,ambiguous,noTrigger);
+    }
+
+    private static Outcome evaluateCandidate(List<XausSpotFeed.Candle> bars,int baseIndex,
+                                               Candidate c,PendingOrderPlan.Type type,int expiryBars) {
+        int last=Math.min(bars.size()-1,baseIndex+expiryBars);
+        boolean activated=false;
+        for(int j=baseIndex+1;j<=last;j++) {
+            XausSpotFeed.Candle b=bars.get(j);
+            boolean trigger=triggered(type,b,c.trigger);
+            if(!activated) {
+                if(!trigger) continue;
+                activated=true;
+            }
+            boolean stopHit=PendingOrderPlan.isBuy(type)?b.low<=c.stop:b.high>=c.stop;
+            boolean targetHit=PendingOrderPlan.isBuy(type)?b.high>=c.target:b.low<=c.target;
+            if(stopHit&&targetHit) return Outcome.AMBIGUOUS;
+            if(stopHit) return Outcome.LOSS;
+            if(targetHit) return Outcome.WIN;
+        }
+        return activated?Outcome.INSUFFICIENT:Outcome.NO_TRIGGER;
+    }
+
+    private static boolean triggered(PendingOrderPlan.Type type,XausSpotFeed.Candle b,double level) {
+        switch(type) {
+            case BUY_LIMIT: return b.low<=level;
+            case SELL_LIMIT: return b.high>=level;
+            case BUY_STOP: return b.high>=level;
+            case SELL_STOP: return b.low<=level;
+            default: return false;
+        }
+    }
+
+    private static Candidate buildCandidate(double close,double atr,PendingOrderPlan.Type type) {
+        double distance=TRIGGER_ATR*atr, risk=STOP_ATR*atr;
+        switch(type) {
+            case BUY_LIMIT: {
+                double entry=close-distance; return new Candidate(entry,entry-risk,entry+risk);
+            }
+            case SELL_LIMIT: {
+                double entry=close+distance; return new Candidate(entry,entry+risk,entry-risk);
+            }
+            case BUY_STOP: {
+                double entry=close+distance; return new Candidate(entry,entry-risk,entry+risk);
+            }
+            case SELL_STOP: {
+                double entry=close-distance; return new Candidate(entry,entry+risk,entry-risk);
+            }
+            default: throw new IllegalArgumentException("نوع أمر غير مدعوم");
+        }
+    }
+
+    /** ATR(14) from the 14 bars immediately before candidateIndex; candidate excluded. */
+    private static double atrBefore(List<XausSpotFeed.Candle> bars,int candidateIndex) {
+        double sum=0;
+        for(int i=candidateIndex-ATR_PERIOD;i<candidateIndex;i++) {
+            XausSpotFeed.Candle current=bars.get(i);
+            double previousClose=bars.get(i-1).close;
+            double tr=Math.max(current.high-current.low,
+                Math.max(Math.abs(current.high-previousClose),Math.abs(current.low-previousClose)));
+            sum+=tr;
+        }
+        return sum/ATR_PERIOD;
+    }
+
+    private static void validateBars(List<XausSpotFeed.Candle> bars) {
+        long previous=Long.MIN_VALUE;
+        for(XausSpotFeed.Candle b:bars) {
+            if(b==null || !b.fullOhlc || !finite(b.open)||!finite(b.high)||!finite(b.low)
+                    ||!finite(b.close)||b.open<=0||b.low<=0||b.high<b.low
+                    ||b.high<Math.max(b.open,b.close)||b.low>Math.min(b.open,b.close)
+                    ||b.timestamp<=previous)
+                throw new IllegalArgumentException("بيانات OHLC غير مكتملة أو غير مرتبة زمنياً");
+            previous=b.timestamp;
+        }
+    }
+
+    private static boolean validTimeframe(String tf) {
+        return "M1".equals(tf)||"M5".equals(tf)||"M15".equals(tf)||"M30".equals(tf)
+            ||"H1".equals(tf)||"H4".equals(tf)||"D1".equals(tf);
+    }
+    private static boolean finite(double v){return !Double.isNaN(v)&&!Double.isInfinite(v);}
+    private PendingOrderShadowSimulator(){}
+}
