@@ -307,7 +307,7 @@ final class CandlestickChartView extends View {
             }
             if(!Double.isNaN(swingLow)&&!Double.isNaN(swingHigh)&&swingHigh>swingLow) {
                 double swing=swingHigh-swingLow;
-                double[] levels={0.382,0.500,0.618};
+                double[] levels={0.236,0.382,0.500,0.618,0.786};
                 paint.setColor(0xFF9A7B35);
                 paint.setStrokeWidth(1f);
                 paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{2f,4f},0));
