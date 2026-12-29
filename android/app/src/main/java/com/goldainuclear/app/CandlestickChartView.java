@@ -322,6 +322,19 @@ final class CandlestickChartView extends View {
                             left+4f,Math.max(top+9f,Math.min(bottom-2f,y-3f)),paint);
                     }
                 }
+                // Fibonacci extensions project beyond the confirmed swing endpoint.
+                double[] extensions={1.272,1.618,2.000,2.618};
+                for(double ext:extensions) {
+                    double projected=lastPivotLow<lastPivotHigh
+                        ? swingLow+swing*ext : swingHigh-swing*ext;
+                    float ey=bottom-(float)((projected-low)/range)*(bottom-top);
+                    if(ey>=top && ey<=bottom) {
+                        paint.setColor(0xFFB58A42);
+                        canvas.drawLine(left,ey,right,ey,paint);
+                        canvas.drawText(String.format(java.util.Locale.US,"EXT %.3f %.2f",ext,projected),
+                            left+4f,Math.max(top+9f,Math.min(bottom-2f,ey-3f)),paint);
+                    }
+                }
                 paint.setPathEffect(null);
             }
 
