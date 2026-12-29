@@ -69,6 +69,19 @@ public class MainActivity extends Activity {
     private boolean hasLiveQuote=false;
     private long lastSignalEvaluationWallMs=0L;
 
+    private android.widget.EditText calcInput(String hint){
+        android.widget.EditText e=new android.widget.EditText(this);
+        e.setSingleLine(true);e.setHint(hint);e.setHintTextColor(0xFF9AAABD);
+        e.setTextColor(0xFFE5EDF7);e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        e.setPadding(dp(12),dp(8),dp(12),dp(8));
+        e.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFFFD166));
+        calculatorFieldLayout(e);return e;
+    }
+    private void calculatorFieldLayout(android.view.View v){
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(52));
+        p.setMargins(0,dp(3),0,dp(3));v.setLayoutParams(p);
+    }
+
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private TextView text(String value,int size,boolean bold){
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(0xFFE5EDF7);
@@ -401,9 +414,9 @@ public class MainActivity extends Activity {
         app.addView(text("تحليل الذهب الفوري XAUUSD • مصدر مجاني Biquote (بيانات MT5)",14,true));
         LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
         Button chartTab=new Button(this);chartTab.setText("الشارت");chartTab.setAllCaps(false);
-        Button signalsTab=new Button(this);signalsTab.setText("شاشة التوصيات");signalsTab.setAllCaps(false);
+        Button signalsTab=new Button(this);signalsTab.setText("شاشة التوصيات");signalsTab.setAllCaps(false);\n        Button calculatorTab=new Button(this);calculatorTab.setText("الحاسبة الذكية");calculatorTab.setAllCaps(false);
         tabs.addView(chartTab,new LinearLayout.LayoutParams(0,dp(48),1f));
-        tabs.addView(signalsTab,new LinearLayout.LayoutParams(0,dp(48),1f));app.addView(tabs);
+        tabs.addView(signalsTab,new LinearLayout.LayoutParams(0,dp(48),1f));\n        tabs.addView(calculatorTab,new LinearLayout.LayoutParams(0,dp(48),1f));app.addView(tabs);
 
         ScrollView chartScroll=new ScrollView(this);
         chartScroll.setFillViewport(true);
@@ -465,8 +478,56 @@ public class MainActivity extends Activity {
         tradeRefreshStatus=text("لا توجد توصيات نشطة بعد.",12,false);signalsScreen.addView(tradeRefreshStatus);
         signalsScroll.addView(signalsScreen);
 
-        chartTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.VISIBLE);signalsScroll.setVisibility(ScrollView.GONE);});
-        signalsTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.GONE);signalsScroll.setVisibility(ScrollView.VISIBLE);signalsScroll.scrollTo(0,0);});
+        ScrollView calculatorScroll=new ScrollView(this);
+        LinearLayout calculatorScreen=new LinearLayout(this);calculatorScreen.setOrientation(LinearLayout.VERTICAL);
+        calculatorScreen.setBackgroundColor(0xFF0B1422);calculatorScreen.setPadding(0,dp(8),0,dp(12));
+        calculatorScreen.addView(text("الحاسبة الإلكترونية الذكية",20,true));
+        calculatorScreen.addView(text("أدخل بيانات الخطة. ستُحسب المخاطرة والعقود والأهداف تلقائياً بعد توفير مواصفات عقد XAUUSD المؤكدة من XM.",13,false));
+        android.widget.EditText calcEquity=calcInput("رصيد / حقوق الحساب بعملة الحساب (مثال 1000)");
+        android.widget.EditText calcRisk=calcInput("نسبة المخاطرة % (مثال 1)");
+        android.widget.EditText calcEntry=calcInput("سعر الدخول");
+        android.widget.EditText calcStop=calcInput("وقف الخسارة");
+        android.widget.EditText calcTp1=calcInput("الهدف الأول");
+        android.widget.EditText calcTp2=calcInput("الهدف الثاني");
+        android.widget.EditText calcTp3=calcInput("الهدف الثالث");
+        android.widget.EditText calcSpread=calcInput("السبريد السعري (اختياري، 0 إذا غير معروف)");
+        android.widget.RadioGroup calcSide=new android.widget.RadioGroup(this);calcSide.setOrientation(android.widget.RadioGroup.HORIZONTAL);
+        android.widget.RadioButton calcBuy=new android.widget.RadioButton(this);calcBuy.setText("شراء BUY");calcBuy.setTextColor(0xFFE5EDF7);calcBuy.setId(android.view.View.generateViewId());calcBuy.setChecked(true);
+        android.widget.RadioButton calcSell=new android.widget.RadioButton(this);calcSell.setText("بيع SELL");calcSell.setTextColor(0xFFE5EDF7);calcSell.setId(android.view.View.generateViewId());
+        calcSide.addView(calcBuy);calcSide.addView(calcSell);calculatorScreen.addView(calcSide);
+        calculatorScreen.addView(calcEquity);calculatorScreen.addView(calcRisk);calculatorScreen.addView(calcEntry);
+        calculatorScreen.addView(calcStop);calculatorScreen.addView(calcTp1);calculatorScreen.addView(calcTp2);
+        calculatorScreen.addView(calcTp3);calculatorScreen.addView(calcSpread);
+        TextView calcResult=text("الحاسبة جاهزة. أدخل بياناتك ثم اضغط احسب الخطة.",14,false);calculatorScreen.addView(calcResult);
+        Button calcButton=new Button(this);calcButton.setText("احسب خطة الصفقة تلقائياً");calcButton.setAllCaps(false);
+        calcButton.setOnClickListener(v->{
+            try {
+                double eq=Double.parseDouble(calcEquity.getText().toString().trim());
+                double risk=Double.parseDouble(calcRisk.getText().toString().trim());
+                double entry=Double.parseDouble(calcEntry.getText().toString().trim());
+                double stop=Double.parseDouble(calcStop.getText().toString().trim());
+                double t1=Double.parseDouble(calcTp1.getText().toString().trim());
+                double t2=Double.parseDouble(calcTp2.getText().toString().trim());
+                double t3=Double.parseDouble(calcTp3.getText().toString().trim());
+                String sp=calcSpread.getText().toString().trim();double spread=sp.isEmpty()?0:Double.parseDouble(sp);
+                AutomaticTradeCalculator.Input input=new AutomaticTradeCalculator.Input(
+                    calcBuy.isChecked(),eq,risk,entry,stop,t1,t2,t3,spread,Double.NaN,null);
+                AutomaticTradeCalculator.Result result=AutomaticTradeCalculator.calculate(input);
+                calcResult.setText(result.available
+                    ? "المخاطرة: "+fmt(result.stopLossCash)+" • العقد: "+result.lots
+                      +"\\nTP1: "+fmt(result.target1Profit)+" | TP2: "+fmt(result.target2Profit)
+                      +" | TP3: "+fmt(result.target3Profit)
+                      +"\\nR:R "+String.format(Locale.US,"%.2f / %.2f / %.2f",result.rewardRisk1,result.rewardRisk2,result.rewardRisk3)
+                      +"\\nالسبريد: "+fmt(result.spreadCost)+" • الهامش التقديري: "+fmt(result.estimatedMargin)
+                    : "الحساب غير مكتمل: "+result.reason
+                      +"\\nتم التحقق من المدخلات، لكن لا يمكن حساب حجم العقد أو الأرباح النقدية دون مواصفات XM المؤكدة وقيمة التحويل لعملة الحساب.");
+            } catch(Exception ex) { calcResult.setText("تحقق من إدخال جميع الأرقام بصيغة صحيحة."); }
+        });
+        calculatorScreen.addView(calcButton,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(52)));
+        calculatorScreen.addView(text("حماية الدقة: لا نفترض حجم العقد أو قيمة التيك أو الرافعة أو الهامش أو الحد الأدنى للعقد لدى XM. هذه الحاسبة لا تنفذ أوامر تداول.",12,false));
+        calculatorScroll.addView(calculatorScreen);
+        chartTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.VISIBLE);signalsScroll.setVisibility(ScrollView.GONE);calculatorScroll.setVisibility(ScrollView.GONE);});
+        signalsTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.GONE);signalsScroll.setVisibility(ScrollView.VISIBLE);calculatorScroll.setVisibility(ScrollView.GONE);signalsScroll.scrollTo(0,0);});\n        calculatorTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.GONE);signalsScroll.setVisibility(ScrollView.GONE);calculatorScroll.setVisibility(ScrollView.VISIBLE);calculatorScroll.scrollTo(0,0);});
         app.addView(chartScroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
         app.addView(signalsScroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
         signalsScroll.setVisibility(ScrollView.GONE);setContentView(app);
