@@ -64,13 +64,15 @@ public final class GoldSignalWorker extends Worker {
             List<XausSpotFeed.Candle> h4 = bars("H4", "4h");
             List<XausSpotFeed.Candle> d1 = bars("D1", "1d");
 
-            SampledSignalEngine.Result signal = SampledSignalEngine.consensus(
-                    m1, m5, m15, m30, h1, h4, d1, price, quoteTime);
-            if (!"BUY".equals(signal.direction) && !"SELL".equals(signal.direction)) return Result.success();
-
             Context context = getApplicationContext();
             android.content.SharedPreferences prefs =
                     context.getSharedPreferences("gold_signal_history", Context.MODE_PRIVATE);
+            // Resolve the same local shadow journal used by MainActivity, so the
+            // background engine sees verified outcomes rather than hard-coded 0/0.
+            int[] outcomes = updateOutcomeJournal(prefs, m1, System.currentTimeMillis());
+            SampledSignalEngine.Result signal = SampledSignalEngine.consensus(
+                    m1, m5, m15, m30, h1, h4, d1, price, quoteTime,
+                    outcomes[0], outcomes[1]);
             String oldDirection = prefs.getString("last_direction", "WAIT");
             long oldExpiry = prefs.getLong("expires_at", 0L);
             long nowMs = System.currentTimeMillis();
@@ -115,6 +117,11 @@ public final class GoldSignalWorker extends Worker {
                         "انتهت مدة التوصية؛ لا تستخدم مستوياتها كدخول جديد.");
             }
 
+            // A WAIT result must not prevent lifecycle checks above, but it must
+            // never create a new entry notification.
+            if (!"BUY".equals(signal.direction) && !"SELL".equals(signal.direction))
+                return Result.success();
+
             long expiry = nowMs + 15L * 60L * 1000L;
             String detail = signal.detail + "\nالدخول الإرشادي: " + fmt(signal.entry)
                     + "\nوقف الخسارة: " + fmt(signal.stop)
@@ -140,6 +147,57 @@ public final class GoldSignalWorker extends Worker {
         } catch (Exception e) {
             return Result.retry();
         }
+    }
+
+    /** Updates pending shadow outcomes from completed M1 bars and returns
+     * wins/losses for the exact strategy key used by the live probability gate.
+     * Ambiguous candles and expired setups are excluded from the probability. */
+    private static int[] updateOutcomeJournal(android.content.SharedPreferences prefs,
+            List<XausSpotFeed.Candle> m1, long nowMs) {
+        JSONArray journal;
+        try { journal = new JSONArray(prefs.getString("outcome_journal", "[]")); }
+        catch (Exception ignored) { journal = new JSONArray(); }
+        int wins = 0, losses = 0;
+        int end = Math.max(0, m1.size() - 1); // exclude the forming candle
+        boolean changed = false;
+        for (int i = 0; i < journal.length(); i++) {
+            JSONObject item = journal.optJSONObject(i);
+            if (item == null) continue;
+            if ("PENDING".equals(item.optString("status"))) {
+                String direction = item.optString("direction");
+                double stop = item.optDouble("stop", Double.NaN);
+                double target = item.optDouble("target1", Double.NaN);
+                long createdQuote = item.optLong("created_quote_ts", 0L);
+                String outcome = null;
+                for (int j = 0; j < end; j++) {
+                    XausSpotFeed.Candle candle = m1.get(j);
+                    if (candle.timestamp <= createdQuote) continue;
+                    boolean hitTarget = "BUY".equals(direction)
+                            ? candle.high >= target : candle.low <= target;
+                    boolean hitStop = "BUY".equals(direction)
+                            ? candle.low <= stop : candle.high >= stop;
+                    if (hitTarget && hitStop) { outcome = "AMBIGUOUS"; break; }
+                    if (hitTarget) { outcome = "SUCCESS"; break; }
+                    if (hitStop) { outcome = "FAILED"; break; }
+                }
+                if (outcome == null && nowMs - item.optLong("created", nowMs)
+                        >= 15L * 60L * 1000L) outcome = "EXPIRED";
+                if (outcome != null) {
+                    try {
+                        item.put("status", outcome);
+                        item.put("resolved", nowMs);
+                        changed = true;
+                    } catch (Exception ignored) { }
+                }
+            }
+            if (!TradeWinProbabilityGate.STRATEGY_KEY.equals(item.optString("strategy_key")))
+                continue;
+            String status = item.optString("status");
+            if ("SUCCESS".equals(status)) wins++;
+            else if ("FAILED".equals(status)) losses++;
+        }
+        if (changed) prefs.edit().putString("outcome_journal", journal.toString()).apply();
+        return new int[]{wins, losses};
     }
 
     private static List<XausSpotFeed.Candle> bars(String frame, String interval) throws Exception {
