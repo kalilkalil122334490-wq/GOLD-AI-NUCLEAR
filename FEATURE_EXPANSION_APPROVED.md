@@ -31,8 +31,8 @@ This document records the user's approved additions for the XM/MT5-targeted XAUU
 13. Risk engine: position size based on user-entered account equity, risk percentage, stop distance and verified XM contract/tick specifications. Disable lot-size output until contract specs are confirmed; never assume leverage or contract size.
 14. ATR/structure-aware stop loss, TP1/TP2/TP3, risk/reward, trailing-stop suggestions and break-even logic.
 15. Separate scalp, intraday, swing and multi-day scenario horizons.
-16. Pending-order plans (Buy Limit, Sell Limit, Buy Stop, Sell Stop) with trigger, expiry and invalidation; informational only until authorized order execution is explicitly implemented.
-17. Add a hard rule: no BUY/SELL card without entry, stop, targets, expiry, source timestamp and reason. Otherwise WAIT.
+16. Pending-order plans (BUY LIMIT, SELL LIMIT, BUY STOP, SELL STOP) with a precise activation/trigger price, entry rationale, stop loss, at least six profit targets (TP1–TP6), expiry, invalidation/cancellation condition and ongoing status tracking. These are analytical plans only, not orders sent to XM/MT5.
+17. Add a hard rule for both direct and pending BUY/SELL plans: no signal card without entry/trigger, stop, TP1–TP6, expiry, source timestamp and rationale. Otherwise WAIT. Distinguish pending, activated, cancelled, expired and closed/win/loss states in the UI and journal.
 
 ### P3 — News, learning and validation
 18. Economic calendar with event time in Europe/Istanbul, impact tier, affected currencies, pre-event caution window and source attribution. Prefer authoritative calendars; RSS headlines alone are not a complete calendar.
