@@ -49,6 +49,19 @@ public class PendingOrderPlanTest {
         assertEquals(PendingOrderPlan.Status.CANCELLED,plan(PendingOrderPlan.Type.BUY_LIMIT).evaluate(1989,2000));
     }
 
+
+    @Test public void stopOrdersAreNotCancelledByDormantStopBeforeTrigger() {
+        assertEquals(PendingOrderPlan.Status.PENDING,
+            plan(PendingOrderPlan.Type.BUY_STOP).evaluate(1990,2000));
+        assertEquals(PendingOrderPlan.Status.PENDING,
+            plan(PendingOrderPlan.Type.SELL_STOP).evaluate(2010,2000));
+    }
+
+    @Test public void sellLimitInvalidatesIfPricePassesStopBeforeFill() {
+        assertEquals(PendingOrderPlan.Status.CANCELLED,
+            plan(PendingOrderPlan.Type.SELL_LIMIT).evaluate(2011,2000));
+    }
+
     @Test public void expiresAtItsDeadline() {
         assertEquals(PendingOrderPlan.Status.EXPIRED,plan(PendingOrderPlan.Type.SELL_STOP).evaluate(2005,100000));
     }
