@@ -8,7 +8,7 @@ final class SampledSignalEngine {
 
     static final class Result {
         final String direction, detail, diagnostics, candidateDirection;
-        final double confidence, entry, stop, target1, target2;
+        final double confidence, entry, stop, target1, target2, target3, target4, target5, target6;
         Result(String direction, String detail, String diagnostics, double confidence,
                double entry, double stop, double target1, double target2) {
             this(direction,detail,diagnostics,confidence,entry,stop,target1,target2,
@@ -18,7 +18,14 @@ final class SampledSignalEngine {
                double entry,double stop,double target1,double target2,String candidateDirection) {
             this.direction=direction;this.detail=detail;this.diagnostics=diagnostics;
             this.confidence=confidence;this.entry=entry;this.stop=stop;
-            this.target1=target1;this.target2=target2;this.candidateDirection=candidateDirection;
+            this.target1=target1;this.target2=target2;
+            String side=("BUY".equals(direction)||"SELL".equals(direction))?direction:candidateDirection;
+            double step=Math.abs(target2-target1);
+            this.target3=step>0?target2+("BUY".equals(side)?step:-step):0;
+            this.target4=step>0?target2+("BUY".equals(side)?2*step:-2*step):0;
+            this.target5=step>0?target2+("BUY".equals(side)?3*step:-3*step):0;
+            this.target6=step>0?target2+("BUY".equals(side)?4*step:-4*step):0;
+            this.candidateDirection=candidateDirection;
         }
     }
 
