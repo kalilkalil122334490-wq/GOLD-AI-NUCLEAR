@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
                     String oldOutcome=prefs.getString(prefix+"outcome","OPEN");
                     boolean terminal=PendingOrderPlan.Status.CANCELLED.name().equals(oldStatus)
                         ||PendingOrderPlan.Status.EXPIRED.name().equals(oldStatus)
-                        ||"TP1_HIT".equals(oldOutcome)||"STOP_LOSS_HIT".equals(oldOutcome);
+                        ||"STOP_LOSS_HIT".equals(oldOutcome);
                     long issuedBar=prefs.getLong(prefix+"sourceBar",0L);
                     if(terminal && lastClosedBar>issuedBar){
                         prefs.edit().remove(prefix+"issued").remove(prefix+"expires")
@@ -201,20 +201,37 @@ public class MainActivity extends Activity {
                             status=plan.evaluate(latestPrice,System.currentTimeMillis());
                             prefs.edit().putString(prefix+"status",status.name()).apply();
                         }
-                        if(status==PendingOrderPlan.Status.ACTIVATED && hasLiveQuote
-                                && "OPEN".equals(prefs.getString(prefix+"outcome","OPEN"))){
+                        if(status==PendingOrderPlan.Status.ACTIVATED && hasLiveQuote){
                             boolean buy=PendingOrderPlan.isBuy(type);
+                            String outcome=prefs.getString(prefix+"outcome","OPEN");
+                            int highestTarget=prefs.getInt(prefix+"highestTarget",0);
                             boolean stopped=buy?latestPrice<=plan.stop:latestPrice>=plan.stop;
-                            boolean target=buy?latestPrice>=plan.tp1:latestPrice<=plan.tp1;
-                            if(stopped || target){
-                                String outcome=stopped?"STOP_LOSS_HIT":"TP1_HIT";
-                                android.content.SharedPreferences.Editor resultEdit=prefs.edit()
-                                    .putString(prefix+"outcome",outcome);
-                                if(stopped)resultEdit.putInt(prefix+"liveLosses",liveLosses+1);
-                                else resultEdit.putInt(prefix+"liveWins",liveWins+1);
-                                resultEdit.apply();
-                                liveLosses=stopped?liveLosses+1:liveLosses;
-                                liveWins=target?liveWins+1:liveWins;
+                            if("OPEN".equals(outcome) && stopped){
+                                prefs.edit().putString(prefix+"outcome","STOP_LOSS_HIT")
+                                    .putString(prefix+"status",PendingOrderPlan.Status.CANCELLED.name())
+                                    .putInt(prefix+"liveLosses",liveLosses+1).apply();
+                                liveLosses++;
+                            } else if(!"STOP_LOSS_HIT".equals(outcome)){
+                                double[] targets={plan.tp1,plan.tp2,plan.tp3,plan.tp4,plan.tp5,plan.tp6};
+                                int reached=highestTarget;
+                                for(int targetIndex=0;targetIndex<targets.length;targetIndex++){
+                                    boolean hit=buy?latestPrice>=targets[targetIndex]:latestPrice<=targets[targetIndex];
+                                    if(hit)reached=targetIndex+1;
+                                }
+                                if(reached>highestTarget){
+                                    android.content.SharedPreferences.Editor progress=prefs.edit()
+                                        .putInt(prefix+"highestTarget",reached);
+                                    if(highestTarget==0 && reached>=1){
+                                        progress.putString(prefix+"outcome","TP1_HIT")
+                                            .putInt(prefix+"liveWins",liveWins+1);
+                                        liveWins++;
+                                    }
+                                    progress.apply();
+                                }
+                                if(System.currentTimeMillis()>=plan.expiresAtMillis){
+                                    prefs.edit().putString(prefix+"status",PendingOrderPlan.Status.EXPIRED.name())
+                                        .putString(prefix+"outcome","EXPIRED_AFTER_ACTIVATION").apply();
+                                }
                             }
                         }
                     }
@@ -230,6 +247,7 @@ public class MainActivity extends Activity {
                     out.append("  الحالة: ").append(status).append(" • نتيجة التفعيل: ").append(outcome)
                        .append(" • سعر التفعيل: ").append(fmt(plan.trigger))
                        .append(" • SL: ").append(fmt(plan.stop))
+                       .append(" • الأهداف المحققة: ").append(prefs.getInt(prefix+"highestTarget",0)).append("/6")
                        .append(" • الإبطال قبل التفعيل: ").append(Double.isFinite(plan.invalidationPrice)?fmt(plan.invalidationPrice):"وقف الخسارة").append("\n")
                        .append("  TP1 ").append(fmt(plan.tp1)).append(" | TP2 ").append(fmt(plan.tp2))
                        .append(" | TP3 ").append(fmt(plan.tp3)).append("\n")
