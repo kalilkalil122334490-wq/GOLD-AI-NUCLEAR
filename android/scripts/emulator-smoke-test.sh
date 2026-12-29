@@ -24,10 +24,14 @@ done
 adb shell pidof com.goldainuclear.app > "$DIAG/app-pid.txt" || { echo "APP_LAUNCH=FAIL"; exit 1; }
 echo "APP_LAUNCH=PASS"
 echo "STAGE_3=WAIT_FOR_VALIDATED_PRICE"
+REST_SEEN=0
 for i in $(seq 1 60); do
   adb logcat -d -v time > "$DIAG/logcat.txt"
   if grep -q "SignalR connected; XAUUSD subscription accepted" "$DIAG/logcat.txt" && grep -q "First validated XAUUSD tick received" "$DIAG/logcat.txt"; then break; fi
-  if grep -q "REST quote validated; XAUUSD" "$DIAG/logcat.txt"; then break; fi
+  if grep -q "REST quote validated; XAUUSD" "$DIAG/logcat.txt"; then REST_SEEN=1; fi
+  # Do not stop at the first REST quote: give SignalR time to finish its
+  # connection/subscription retry so the smoke test can distinguish both paths.
+  if [ "$REST_SEEN" = "1" ] && [ "$i" -ge 45 ]; then break; fi
   sleep 2
 done
 adb logcat -d -v time > "$DIAG/logcat.txt"
