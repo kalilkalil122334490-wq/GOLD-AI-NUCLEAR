@@ -86,7 +86,7 @@ final class SampledSignalEngine {
         String side=up>=2?"BUY":"SELL";
         double score=scoreSum/ready;
         if(score<MIN_FRAME_SCORE)
-            return waitFor("قوة الإشارة المجمعة أقل من الحد الفني الآمن 60%.",diagnostic);
+            return waitFor("قوة الإشارة المجمعة أقل من الحد الفني 50%.",diagnostic);
         
         // The 100-rule council and higher timeframes are additional context.
         // They are intentionally not a mandatory seven-frame veto.
