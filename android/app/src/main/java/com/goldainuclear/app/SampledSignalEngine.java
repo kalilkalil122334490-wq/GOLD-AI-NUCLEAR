@@ -15,7 +15,7 @@ import java.util.List;
  */
 final class SampledSignalEngine {
     private static final int REQUIRED_BARS = 35;
-    private static final double MIN_FRAME_SCORE = 0.60;
+    private static final double MIN_FRAME_SCORE = 0.50;
 
     static final class Result {
         final String direction, detail, diagnostics, candidateDirection;
