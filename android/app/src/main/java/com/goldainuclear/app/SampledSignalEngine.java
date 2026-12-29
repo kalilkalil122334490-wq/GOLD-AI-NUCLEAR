@@ -1,10 +1,21 @@
 package com.goldainuclear.app;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** Conservative multi-timeframe consensus over provider OHLC bars with strict completeness and continuity checks. */
+/**
+ * Multi-timeframe signal engine.
+ *
+ * A valid signal requires a fresh quote and at least two agreeing, fresh,
+ * completed short-term frames. M1 is an execution-timing input, not a mandatory
+ * veto over an otherwise aligned M5/M15 setup. Long frames and the analyst
+ * council remain contextual evidence rather than an all-seven-frame lock.
+ * Historical calibration is reported transparently but cannot deadlock the
+ * first signals by requiring 50 outcomes before any signal can be issued.
+ */
 final class SampledSignalEngine {
     private static final int REQUIRED_BARS = 35;
+    private static final double MIN_FRAME_SCORE = 0.60;
 
     static final class Result {
         final String direction, detail, diagnostics, candidateDirection;
@@ -30,8 +41,6 @@ final class SampledSignalEngine {
         }
     }
 
-    // Background workers that have no access to the app's local outcome journal
-    // must fail closed: zero verified outcomes means WAIT, never a guessed probability.
     static Result consensus(List<XausSpotFeed.Candle> m1,
                             List<XausSpotFeed.Candle> m5,
                             List<XausSpotFeed.Candle> m15,
@@ -52,55 +61,59 @@ final class SampledSignalEngine {
                             List<XausSpotFeed.Candle> d1,
                             double livePrice, long quoteTime, int historicalWins, int historicalLosses) {
         long now=System.currentTimeMillis()/1000L;
-        Frame a=frame(m1,60,now,2), b=frame(m5,300,now,1), c=frame(m15,900,now,2);
+        Frame a=frame(m1,60,now), b=frame(m5,300,now), c=frame(m15,900,now);
         String diagnostic="شموع OHLC مكتملة متتالية: M1 "+a.validBars+"/35 • M5 "+b.validBars+
             "/35 • M15 "+c.validBars+"/35";
         if (quoteTime<=0 || now-quoteTime>120 || quoteTime>now)
             return waitFor("سعر Biquote غير حديث أو توقيته غير صالح؛ أوقفنا التوصية.",diagnostic);
-        if (!a.ready || !b.ready || !c.ready) {
-            String reason="سبب الانتظار: "+(!a.ready?"M1: "+a.reason+"؛ ":"")+
-                (!b.ready?"M5: "+b.reason+"؛ ":"")+
-                (!c.ready?"M15: "+c.reason:"");
+        if(!finite(livePrice)||livePrice<=0)
+            return waitFor("السعر الحي غير صالح؛ لا يمكن حساب مستويات الدخول.",diagnostic);
+
+        int ready=0, up=0, down=0;
+        double scoreSum=0, atrSum=0;
+        if(a.ready){ready++;if(a.direction>0)up++;else down++;scoreSum+=a.score;atrSum+=a.atr;}
+        if(b.ready){ready++;if(b.direction>0)up++;else down++;scoreSum+=b.score;atrSum+=b.atr;}
+        if(c.ready){ready++;if(c.direction>0)up++;else down++;scoreSum+=c.score;atrSum+=c.atr;}
+        if(ready<2) {
+            String reason="يلزم إطاران قصيرا الأجل صالحان ومتفقان على الأقل. ";
+            if(!a.ready)reason+="M1: "+a.reason+"؛ ";
+            if(!b.ready)reason+="M5: "+b.reason+"؛ ";
+            if(!c.ready)reason+="M15: "+c.reason;
             return waitFor(reason,diagnostic);
         }
-        if(a.direction==0 || b.direction==0 || c.direction==0 ||
-           a.direction!=b.direction || b.direction!=c.direction)
-            return waitFor("اتجاهات M1 وM5 وM15 غير متفقة؛ لا توجد توصية.",diagnostic);
-        double score=Math.min(a.score,Math.min(b.score,c.score));
-        if(score<0.70) return waitFor("قوة توافق الأطر أقل من 70%؛ الانتظار أكثر أماناً.",diagnostic);
-        double entry=livePrice;
-        double risk=Math.max(c.atr*1.5,entry*0.0008);
-        if(!finite(entry)||entry<=0||!finite(risk)||risk<=0)
-            return waitFor("تعذر حساب مستويات المخاطرة بصورة سليمة.",diagnostic);
+        if(up>0&&down>0)
+            return waitFor("تعارض اتجاهي بين الأطر القصيرة الصالحة؛ الانتظار أفضل من فرض صفقة.",diagnostic);
+        String side=up>=2?"BUY":"SELL";
+        double score=scoreSum/ready;
+        if(score<MIN_FRAME_SCORE)
+            return waitFor("قوة الإشارة المجمعة أقل من الحد الفني الآمن 60%.",diagnostic);
+        
+        // The 100-rule council and higher timeframes are additional context.
+        // They are intentionally not a mandatory seven-frame veto.
         AnalystCouncil.Result council=AnalystCouncil.review(m1,m5,m15,m30,h1,h4,d1);
-        String councilText=council.report;
-        if(!council.direction.equals(a.direction>0?"BUY":"SELL"))
-            return waitFor("محرك M1/M5/M15 متفق، لكن مجلس المحللين لم يؤكد الاتجاه عبر الأطر السبعة M1/M5/M15/M30/H1/H4/D1؛ لا دخول.",diagnostic+"\n"+councilText);
-        TradeWinProbabilityGate.Result probability=TradeWinProbabilityGate.evaluate(historicalWins,historicalLosses);
-        if(!probability.eligible) {
-            String candidate=a.direction>0?"BUY":"SELL";
-            double candidateStop=a.direction>0?entry-risk:entry+risk;
-            double candidateTarget=a.direction>0?entry+risk:entry-risk;
-            return waitForCandidate(candidate,
-                "بوابة نجاح 80%: WAIT. نجمع نتائج مرشحة دون عرضها كتوصيات. النتائج المؤهلة "+
-                probability.samples+"، نسبة الفوز "+probability.winRateText+
-                "، الحد الأدنى لفاصل الثقة 95% "+probability.lowerBoundText+".",
-                diagnostic+"\n"+councilText,entry,candidateStop,candidateTarget);
-        }
-        String probabilityText="\nاحتمال الفوز التاريخي للاستراتيجية: "+probability.winRateText+
-            " • الحد الأدنى لفاصل الثقة 95%: "+probability.lowerBoundText+
-            " • العينة: "+probability.samples+" صفقة مكتملة (TP1 قبل SL). هذه إحصاءات تاريخية وليست ضماناً.";
-        if(a.direction>0)
-            return new Result("BUY","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين."+probabilityText+" المستويات إرشادية من OHLC.",diagnostic+"\n"+councilText,score,entry,entry-risk,entry+risk,entry+2*risk);
-        return new Result("SELL","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين."+probabilityText+" المستويات إرشادية من ATR.",diagnostic+"\n"+councilText,score,entry,entry+risk,entry-risk,entry-2*risk);
+        TradeWinProbabilityGate.Result probability=TradeWinProbabilityGate.evaluate(
+            Math.max(0,historicalWins),Math.max(0,historicalLosses));
+        String calibration=probability.eligible
+            ? "\\nمعايرة تاريخية: "+probability.samples+" نتيجة • الفوز "+probability.winRateText+
+              " • حد Wilson السفلي 95% "+probability.lowerBoundText+"."
+            : "\\nالمعايرة التاريخية ما زالت قيد الجمع ("+probability.samples+
+              "/50 نتيجة مكتملة)؛ لذلك لا ندّعي نسبة نجاح مثبتة، لكنها لا تمنع الإشارة الفنية.";
+        String context="\\nمجلس التحليل الإضافي: "+council.summary()+
+            "\\nيُستخدم توافق الأطر الأطول لرفع/خفض الثقة، وليس لإلغاء فرصة قصيرة صالحة وحده.";
+        double entry=livePrice;
+        double atrBase=c.ready?c.atr:(b.ready?b.atr:a.atr);
+        double risk=Math.max(atrBase*1.5,entry*0.0008);
+        if(!finite(risk)||risk<=0)
+            return waitFor("تعذر حساب مستويات المخاطرة بصورة سليمة.",diagnostic);
+        if("BUY".equals(side))
+            return new Result("BUY","اتفاق إطارين قصيرين صالحين على الأقل، مع سعر حي حديث ومستويات ATR إرشادية."+calibration+context,
+                diagnostic+"\\n"+council.report,score,entry,entry-risk,entry+risk,entry+2*risk);
+        return new Result("SELL","اتفاق إطارين قصيرين صالحين على الأقل، مع سعر حي حديث ومستويات ATR إرشادية."+calibration+context,
+            diagnostic+"\\n"+council.report,score,entry,entry+risk,entry-risk,entry-2*risk);
     }
 
     private static Result waitFor(String reason,String diagnostics) {
         return new Result("WAIT",reason,diagnostics,0,0,0,0,0);
-    }
-    private static Result waitForCandidate(String candidate,String reason,String diagnostics,
-                                           double entry,double stop,double target) {
-        return new Result("WAIT",reason,diagnostics,0,entry,stop,target,0,candidate);
     }
 
     private static final class Frame {
@@ -110,7 +123,7 @@ final class SampledSignalEngine {
         String reason="بيانات غير كافية";
     }
 
-    private static Frame frame(List<XausSpotFeed.Candle> data,long seconds,long now,int minSamples) {
+    private static Frame frame(List<XausSpotFeed.Candle> data,long seconds,long now) {
         Frame out=new Frame();
         if(data==null || data.isEmpty()) return out;
         // The newest bucket may still be forming; never use it for a signal.
@@ -121,7 +134,7 @@ final class SampledSignalEngine {
         long expectedPrevious=-1;
         for(int i=n-1;i>=0;i--) {
             XausSpotFeed.Candle x=closed.get(i);
-            if(!validCandle(x,minSamples)) break;
+            if(!validCandle(x)) break;
             if(expectedPrevious!=-1 && expectedPrevious-x.timestamp!=seconds) break;
             run++;
             expectedPrevious=x.timestamp;
@@ -164,7 +177,7 @@ final class SampledSignalEngine {
         return out;
     }
 
-    private static boolean validCandle(XausSpotFeed.Candle x,int minSamples) {
+    private static boolean validCandle(XausSpotFeed.Candle x) {
         return x!=null && finite(x.open)&&finite(x.high)&&finite(x.low)&&finite(x.close)&&
             x.low>0&&x.high>=x.low&&x.open>=x.low&&x.open<=x.high&&
             x.close>=x.low&&x.close<=x.high&&x.fullOhlc;
