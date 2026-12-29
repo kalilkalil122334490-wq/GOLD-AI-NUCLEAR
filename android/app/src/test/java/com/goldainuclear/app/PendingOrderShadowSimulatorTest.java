@@ -18,12 +18,12 @@ public class PendingOrderShadowSimulatorTest {
 
     private List<XausSpotFeed.Candle> scenario(PendingOrderPlan.Type type,boolean loss,boolean ambiguous) {
         List<XausSpotFeed.Candle> out=new ArrayList<>();
-        for(int i=0;i<15;i++)out.add(bar((i+1)*900,2000,2001,1999,2000));
-        out.add(bar(16*900,2000,2001,1999,2000)); // candidate, ATR uses only earlier bars
+        for(int i=0;i<15;i++)out.add(bar(i*900+1,2000,2001,1999,2000));
+        out.add(bar(15*900+1,2000,2001,1999,2000)); // candidate, ATR uses only earlier bars
         switch(type) {
             case BUY_LIMIT:
-                out.add(bar(17*900,1997,1998,1996,1997));
-                out.add(bar(18*900,1997,2000,1996,1999));
+                out.add(bar(16*900+1,1997,1998,1996,1997));
+                out.add(bar(17*900+1,1997,2000,1996,1999));
                 break;
             case SELL_LIMIT:
                 out.add(bar(17*900,2003,2004,2002,2003));
@@ -38,7 +38,7 @@ public class PendingOrderShadowSimulatorTest {
                 out.add(bar(18*900,1997,loss?2000:1998,loss?1996:1994,loss?1998:1995));
                 break;
         }
-        out.add(bar(19*900,2000,2001,1999,2000)); // final candle excluded from outcomes
+        out.add(bar(18*900+1,2000,2001,1999,2000)); // final candle excluded from outcomes
         return out;
     }
 
