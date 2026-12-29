@@ -63,9 +63,10 @@ public final class PendingOrderPlan {
         if(status!=Status.PENDING)return status;
         if(nowMillis>=expiresAtMillis)return status=Status.EXPIRED;
         if(!finite(marketPrice)||marketPrice<=0)return status;
-        // A pending order's SL is dormant until its trigger activates.
-        // In particular, BUY STOP starts below its eventual SL and SELL STOP
-        // starts above it; checking SL before activation would cancel them instantly.
+        // LIMIT invalidation can occur before fill; STOP orders begin on the far
+        // side of their future SL, so that SL is dormant until activation.
+        if(type==Type.BUY_LIMIT && marketPrice<=stop)return status=Status.CANCELLED;
+        if(type==Type.SELL_LIMIT && marketPrice>=stop)return status=Status.CANCELLED;
         boolean reached;
         switch(type) {
             case BUY_LIMIT: reached=marketPrice<=trigger;break;
