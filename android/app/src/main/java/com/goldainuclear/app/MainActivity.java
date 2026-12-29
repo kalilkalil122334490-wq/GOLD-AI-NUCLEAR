@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
         String fingerprint=chartFingerprint();
         // Shadow-track candidate setups while the calibrated 80% gate is still warming up.
         // They remain WAIT in the UI and are not trading recommendations.
-        if(r.candidateDirection!=null && !hasResolvedFingerprint(fingerprint) &&
+        if(r.candidateDirection!=null && !hasRecordedFingerprint(fingerprint) &&
            !fingerprint.equals("INSUFFICIENT")) {
             recordSignalOutcome(r.candidateDirection,r.entry,r.stop,r.target1,fingerprint);
         }
@@ -366,12 +366,25 @@ public class MainActivity extends Activity {
             if(item==null)continue;
             String status=item.optString("status");
             if(fingerprint.equals(item.optString("fingerprint")) &&
+                ("SUCCESS".equals(status)||"FAILED".equals(status)||"EXPIRED".equals(status)||"AMBIGUOUS".equals(status)))return true;
+        }
+        return false;
+    }
+    private boolean hasRecordedFingerprint(String fingerprint){
+        if(fingerprint==null||fingerprint.equals("INSUFFICIENT"))return false;
+        JSONArray journal=loadOutcomeJournal();
+        for(int i=0;i<journal.length();i++){
+            JSONObject item=journal.optJSONObject(i);
+            if(item==null)continue;
+            String status=item.optString("status");
+            if(fingerprint.equals(item.optString("fingerprint")) &&
                 ("PENDING".equals(status)||"SUCCESS".equals(status)||"FAILED".equals(status)||"EXPIRED".equals(status)||"AMBIGUOUS".equals(status)))return true;
         }
         return false;
     }
+
     private void recordSignalOutcome(String direction,double entry,double stop,double target1,String fingerprint){
-        if(fingerprint==null||fingerprint.equals("INSUFFICIENT"))return;
+        if(fingerprint==null||fingerprint.equals("INSUFFICIENT")||hasRecordedFingerprint(fingerprint))return;
         JSONArray journal=loadOutcomeJournal();
         try{
             JSONObject item=new JSONObject();
