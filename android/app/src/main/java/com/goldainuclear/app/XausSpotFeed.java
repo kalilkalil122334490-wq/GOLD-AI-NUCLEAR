@@ -158,17 +158,34 @@ final class XausSpotFeed {
             connection.start().subscribe(() -> {
                 synchronized(XausSpotFeed.this) {
                     liveConnecting=false;
-                    reconnectAttempt=0;
                 }
+                Log.i("GoldLiveFeed","SignalR transport connected; sending XAUUSD subscription");
                 connection.invoke(Void.class, "Subscribe", new Object[]{new String[]{"XAUUSD"}})
-                    .subscribe(ignored -> Log.i("GoldLiveFeed","SignalR connected; XAUUSD subscription accepted"),
-                        error -> { Log.w("GoldLiveFeed","XAUUSD subscription failed",error); scheduleReconnect(); });
+                    .subscribe(ignored -> {
+                        synchronized(XausSpotFeed.this) {
+                            reconnectAttempt=0;
+                        }
+                        Log.i("GoldLiveFeed","SignalR connected; XAUUSD subscription accepted");
+                    }, error -> {
+                        synchronized(XausSpotFeed.this) {
+                            if(liveConnection==connection) liveConnection=null;
+                            liveConnecting=false;
+                        }
+                        Log.w("GoldLiveFeed","XAUUSD subscription failed; releasing connection for retry",error);
+                        try { connection.stop(); } catch(Exception stopError) {
+                            Log.w("GoldLiveFeed","SignalR stop after subscription failure",stopError);
+                        }
+                        scheduleReconnect();
+                    });
             }, error -> {
                 synchronized(XausSpotFeed.this) {
                     if(liveConnection==connection) liveConnection=null;
                     liveConnecting=false;
                 }
                 Log.w("GoldLiveFeed","SignalR start failed",error);
+                try { connection.stop(); } catch(Exception stopError) {
+                    Log.w("GoldLiveFeed","SignalR stop after start failure",stopError);
+                }
                 scheduleReconnect();
             });
         } catch(Exception error) {
