@@ -255,7 +255,10 @@ public final class GoldSignalWorker extends Worker {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(CHANNEL,
                     "تنبيهات توصيات الذهب", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("تنبيهات إشارات الذهب في GOLD AI NUCLEAR");
+            channel.setDescription("تنبيهات صوتية ومرئية لإشارات الذهب والأهداف ووقف الخسارة وانتهاء الصلاحية.");
+            channel.enableVibration(true);
+            channel.setVibrationPattern(new long[]{0,350,180,350});
+            channel.enableLights(true);
             manager.createNotificationChannel(channel);
         }
         Intent intent = new Intent(context, MainActivity.class);
