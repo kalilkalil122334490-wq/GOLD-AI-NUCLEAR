@@ -22,6 +22,19 @@ final class SampledSignalEngine {
         }
     }
 
+    // Background workers that have no access to the app's local outcome journal
+    // must fail closed: zero verified outcomes means WAIT, never a guessed probability.
+    static Result consensus(List<XausSpotFeed.Candle> m1,
+                            List<XausSpotFeed.Candle> m5,
+                            List<XausSpotFeed.Candle> m15,
+                            List<XausSpotFeed.Candle> m30,
+                            List<XausSpotFeed.Candle> h1,
+                            List<XausSpotFeed.Candle> h4,
+                            List<XausSpotFeed.Candle> d1,
+                            double livePrice, long quoteTime) {
+        return consensus(m1,m5,m15,m30,h1,h4,d1,livePrice,quoteTime,0,0);
+    }
+
     static Result consensus(List<XausSpotFeed.Candle> m1,
                             List<XausSpotFeed.Candle> m5,
                             List<XausSpotFeed.Candle> m15,
