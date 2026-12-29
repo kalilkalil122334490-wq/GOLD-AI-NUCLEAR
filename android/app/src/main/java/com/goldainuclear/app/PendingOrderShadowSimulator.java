@@ -126,6 +126,14 @@ final class PendingOrderShadowSimulator {
     }
 
     /** ATR(14) from the 14 bars immediately before candidateIndex; candidate excluded. */
+    static double latestCompletedAtr(List<XausSpotFeed.Candle> candles) {
+        if(candles==null || candles.size()<ATR_PERIOD+2)return Double.NaN;
+        List<XausSpotFeed.Candle> bars=new ArrayList<>(candles);
+        validateBars(bars);
+        // Exclude the final candle: the feed may still be updating its OHLC range.
+        return atrBefore(bars,bars.size()-1);
+    }
+
     private static double atrBefore(List<XausSpotFeed.Candle> bars,int candidateIndex) {
         double sum=0;
         for(int i=candidateIndex-ATR_PERIOD;i<candidateIndex;i++) {
