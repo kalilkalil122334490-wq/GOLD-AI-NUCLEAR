@@ -147,6 +147,25 @@ public class MainActivity extends Activity {
                     historical.ambiguous,historical.noTrigger);
                 TradeWinProbabilityGate.Result probability=stats.probability();
                 long issued=prefs.getLong(prefix+"issued",0L);
+                long lastClosedBar=candles!=null && candles.size()>1
+                    ?candles.get(candles.size()-2).timestamp:0L;
+                if(issued>0L){
+                    String oldStatus=prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name());
+                    String oldOutcome=prefs.getString(prefix+"outcome","OPEN");
+                    boolean terminal=PendingOrderPlan.Status.CANCELLED.name().equals(oldStatus)
+                        ||PendingOrderPlan.Status.EXPIRED.name().equals(oldStatus)
+                        ||"TP1_HIT".equals(oldOutcome)||"STOP_LOSS_HIT".equals(oldOutcome);
+                    long issuedBar=prefs.getLong(prefix+"sourceBar",0L);
+                    if(terminal && lastClosedBar>issuedBar){
+                        prefs.edit().remove(prefix+"issued").remove(prefix+"expires")
+                            .remove(prefix+"wins").remove(prefix+"losses").remove(prefix+"status")
+                            .remove(prefix+"outcome").remove(prefix+"trigger").remove(prefix+"stop")
+                            .remove(prefix+"tp1").remove(prefix+"tp2").remove(prefix+"tp3")
+                            .remove(prefix+"tp4").remove(prefix+"tp5").remove(prefix+"tp6")
+                            .remove(prefix+"sourceBar").apply();
+                        issued=0L;
+                    }
+                }
                 PendingOrderPlan plan=null;
                 if(issued==0L && probability.eligible && hasLiveQuote && Double.isFinite(atr) && atr>0){
                     plan=PendingOrderPlanFactory.create(type,stats,latestPrice,atr,System.currentTimeMillis(),
@@ -154,6 +173,7 @@ public class MainActivity extends Activity {
                         "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
                     prefs.edit().putLong(prefix+"issued",plan.issuedAtMillis)
                         .putLong(prefix+"expires",plan.expiresAtMillis)
+                        .putLong(prefix+"sourceBar",lastClosedBar)
                         .putInt(prefix+"wins",stats.wins).putInt(prefix+"losses",stats.losses)
                         .putString(prefix+"status",PendingOrderPlan.Status.PENDING.name())
                         .putString(prefix+"outcome","OPEN")
