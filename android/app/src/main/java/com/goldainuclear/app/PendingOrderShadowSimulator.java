@@ -148,8 +148,12 @@ final class PendingOrderShadowSimulator {
 
     private static void validateBars(List<XausSpotFeed.Candle> bars) {
         long previous=Long.MIN_VALUE;
-        for(XausSpotFeed.Candle b:bars) {
-            if(b==null || !b.fullOhlc || !finite(b.open)||!finite(b.high)||!finite(b.low)
+        for(int i=0;i<bars.size();i++) {
+            XausSpotFeed.Candle b=bars.get(i);
+            // The feed may append one still-forming candle at the tail; it is
+            // validated structurally but never used as a candidate or outcome.
+            boolean finalFormingBar=i==bars.size()-1 && !b.fullOhlc;
+            if(b==null || (!b.fullOhlc&&!finalFormingBar) || !finite(b.open)||!finite(b.high)||!finite(b.low)
                     ||!finite(b.close)||b.open<=0||b.low<=0||b.high<b.low
                     ||b.high<Math.max(b.open,b.close)||b.low>Math.min(b.open,b.close)
                     ||b.timestamp<=previous)
