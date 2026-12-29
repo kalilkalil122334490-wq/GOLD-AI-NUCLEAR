@@ -10,7 +10,7 @@ public final class PendingOrderPlan {
 
     public final Type type;
     public final String strategyId;
-    public final double trigger, stop, tp1, tp2, tp3, tp4, tp5, tp6;
+    public final double trigger, stop, invalidationPrice, tp1, tp2, tp3, tp4, tp5, tp6;
     public final double estimatedWinProbability, wilsonLowerBound;
     public final int completedSamples;
     public final long issuedAtMillis, expiresAtMillis;
@@ -19,6 +19,15 @@ public final class PendingOrderPlan {
 
     public PendingOrderPlan(Type type, PendingOrderCalibration.Result calibration,
             double trigger, double stop,
+            double tp1, double tp2, double tp3, double tp4, double tp5, double tp6,
+            long issuedAtMillis, long expiresAtMillis,
+            String entryReason, String invalidationReason) {
+        this(type,calibration,trigger,stop,Double.NaN,tp1,tp2,tp3,tp4,tp5,tp6,
+            issuedAtMillis,expiresAtMillis,entryReason,invalidationReason);
+    }
+
+    public PendingOrderPlan(Type type, PendingOrderCalibration.Result calibration,
+            double trigger, double stop, double invalidationPrice,
             double tp1, double tp2, double tp3, double tp4, double tp5, double tp6,
             long issuedAtMillis, long expiresAtMillis,
             String entryReason, String invalidationReason) {
@@ -33,6 +42,10 @@ public final class PendingOrderPlan {
         for(double target:targets) if(!finite(target)||target<=0)
             throw new IllegalArgumentException("يجب توفير ستة أهداف صالحة");
         boolean buy=isBuy(type);
+        if(type==Type.BUY_STOP && finite(invalidationPrice) && !(invalidationPrice<trigger))
+            throw new IllegalArgumentException("مستوى إبطال BUY STOP يجب أن يكون أسفل التفعيل");
+        if(type==Type.SELL_STOP && finite(invalidationPrice) && !(invalidationPrice>trigger))
+            throw new IllegalArgumentException("مستوى إبطال SELL STOP يجب أن يكون أعلى التفعيل");
         if(buy ? !(stop<trigger&&trigger<tp1&&tp1<tp2&&tp2<tp3&&tp3<tp4&&tp4<tp5&&tp5<tp6)
                : !(stop>trigger&&trigger>tp1&&tp1>tp2&&tp2>tp3&&tp3>tp4&&tp4>tp5&&tp5>tp6))
             throw new IllegalArgumentException("ترتيب الوقف والتفعيل والأهداف لا يطابق نوع الأمر");
@@ -41,7 +54,7 @@ public final class PendingOrderPlan {
         if(entryReason==null||entryReason.trim().isEmpty()
                 ||invalidationReason==null||invalidationReason.trim().isEmpty())
             throw new IllegalArgumentException("سبب الدخول وشرط الإلغاء مطلوبان");
-        this.type=type;this.strategyId=calibration.strategyId;this.trigger=trigger;this.stop=stop;
+        this.type=type;this.strategyId=calibration.strategyId;this.trigger=trigger;this.stop=stop;this.invalidationPrice=invalidationPrice;
         this.tp1=tp1;this.tp2=tp2;this.tp3=tp3;this.tp4=tp4;this.tp5=tp5;this.tp6=tp6;
         this.estimatedWinProbability=calibration.probability.winRate;
         this.wilsonLowerBound=calibration.probability.lowerBound;
@@ -67,6 +80,8 @@ public final class PendingOrderPlan {
         // side of their future SL, so that SL is dormant until activation.
         if(type==Type.BUY_LIMIT && marketPrice<=stop)return status=Status.CANCELLED;
         if(type==Type.SELL_LIMIT && marketPrice>=stop)return status=Status.CANCELLED;
+        if(type==Type.BUY_STOP && finite(invalidationPrice) && marketPrice<=invalidationPrice)return status=Status.CANCELLED;
+        if(type==Type.SELL_STOP && finite(invalidationPrice) && marketPrice>=invalidationPrice)return status=Status.CANCELLED;
         boolean reached;
         switch(type) {
             case BUY_LIMIT: reached=marketPrice<=trigger;break;
