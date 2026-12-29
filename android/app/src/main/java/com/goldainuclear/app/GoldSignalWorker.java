@@ -128,7 +128,7 @@ public final class GoldSignalWorker extends Worker {
                     + "\nالهدف الأول: " + fmt(signal.target1)
                     + "\nالهدف الثاني: " + fmt(signal.target2)
                     + "\nوقت الإصدار: " + turkeyTime(quoteTime)
-                    + "\nالمصدر: Biquote استرشادي وليس سعراً تنفيذياً لدى JustMarkets.";
+                    + "\nالمصدر: Biquote استرشادي وليس سعراً تنفيذياً لدى XM/MT5.";
             prefs.edit().putString("last_direction", signal.direction).putLong("expires_at", expiry)
                     .putString("active_direction", signal.direction)
                     .putString("active_entry", Double.toString(signal.entry))
