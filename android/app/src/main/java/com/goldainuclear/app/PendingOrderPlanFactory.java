@@ -15,18 +15,20 @@ final class PendingOrderPlanFactory {
             throw new IllegalArgumentException("السعر أو ATR غير صالح");
         double triggerDistance=PendingOrderShadowSimulator.TRIGGER_ATR*atr;
         double risk=PendingOrderShadowSimulator.STOP_ATR*atr;
-        double trigger,stop;
+        double trigger,stop,invalidationPrice;
         double[] targets=new double[6];
         if(PendingOrderPlan.isBuy(type)) {
             trigger=(type==PendingOrderPlan.Type.BUY_LIMIT)?currentPrice-triggerDistance:currentPrice+triggerDistance;
             stop=trigger-risk;
+            invalidationPrice=type==PendingOrderPlan.Type.BUY_STOP?currentPrice-0.5*atr:stop;
             for(int i=0;i<6;i++)targets[i]=trigger+risk*(i+1);
         } else {
             trigger=(type==PendingOrderPlan.Type.SELL_LIMIT)?currentPrice+triggerDistance:currentPrice-triggerDistance;
             stop=trigger+risk;
+            invalidationPrice=type==PendingOrderPlan.Type.SELL_STOP?currentPrice+0.5*atr:stop;
             for(int i=0;i<6;i++)targets[i]=trigger-risk*(i+1);
         }
-        return new PendingOrderPlan(type,calibration,trigger,stop,
+        return new PendingOrderPlan(type,calibration,trigger,stop,invalidationPrice,
             targets[0],targets[1],targets[2],targets[3],targets[4],targets[5],
             nowMillis,nowMillis+15L*60L*1000L,entryReason,invalidationReason);
     }
