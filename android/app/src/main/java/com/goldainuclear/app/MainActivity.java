@@ -135,32 +135,36 @@ public class MainActivity extends Activity {
     private void updatePendingShadowCalibration(java.util.List<XausSpotFeed.Candle> candles){
         if(pendingCalibrationView==null)return;
         android.content.SharedPreferences prefs=getSharedPreferences("gold_pending_plans",MODE_PRIVATE);
-        StringBuilder out=new StringBuilder("معايرة تاريخية M15 • صلاحية الخطة 15 دقيقة • لا تُرسل أوامر إلى XM/MT5\\n");
+        StringBuilder out=new StringBuilder("معايرة تاريخية M15 • صلاحية الخطة 15 دقيقة • لا تُرسل أوامر إلى XM/MT5\n");
         double atr=PendingOrderShadowSimulator.latestCompletedAtr(candles);
         for(PendingOrderPlan.Type type:PendingOrderPlan.Type.values()){
-            String key=type.name();
+            String key=type.name(),prefix=key+"_";
             try{
-                PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(candles,type,"M15",1);
+                PendingOrderShadowSimulator.Stats historical=PendingOrderShadowSimulator.replay(candles,type,"M15",1);
+                int liveWins=prefs.getInt(prefix+"liveWins",0),liveLosses=prefs.getInt(prefix+"liveLosses",0);
+                PendingOrderShadowSimulator.Stats stats=new PendingOrderShadowSimulator.Stats(type,"M15",1,
+                    historical.wins+liveWins,historical.losses+liveLosses,
+                    historical.ambiguous,historical.noTrigger);
                 TradeWinProbabilityGate.Result probability=stats.probability();
-                String prefix=key+"_";
                 long issued=prefs.getLong(prefix+"issued",0L);
                 PendingOrderPlan plan=null;
                 if(issued==0L && probability.eligible && hasLiveQuote && Double.isFinite(atr) && atr>0){
                     plan=PendingOrderPlanFactory.create(type,stats,latestPrice,atr,System.currentTimeMillis(),
                         "مستوى تفعيل محسوب من ATR(14) وسجل M15 التاريخي لهذا النوع",
-                        "إلغاء إذا بلغ السعر وقف الخسارة قبل التفعيل أو انتهت الصلاحية");
-                    android.content.SharedPreferences.Editor edit=prefs.edit()
-                        .putLong(prefix+"issued",plan.issuedAtMillis).putLong(prefix+"expires",plan.expiresAtMillis)
+                        "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
+                    prefs.edit().putLong(prefix+"issued",plan.issuedAtMillis)
+                        .putLong(prefix+"expires",plan.expiresAtMillis)
                         .putInt(prefix+"wins",stats.wins).putInt(prefix+"losses",stats.losses)
                         .putString(prefix+"status",PendingOrderPlan.Status.PENDING.name())
+                        .putString(prefix+"outcome","OPEN")
                         .putFloat(prefix+"trigger",(float)plan.trigger).putFloat(prefix+"stop",(float)plan.stop)
                         .putFloat(prefix+"tp1",(float)plan.tp1).putFloat(prefix+"tp2",(float)plan.tp2)
                         .putFloat(prefix+"tp3",(float)plan.tp3).putFloat(prefix+"tp4",(float)plan.tp4)
-                        .putFloat(prefix+"tp5",(float)plan.tp5).putFloat(prefix+"tp6",(float)plan.tp6);
-                    edit.apply();
+                        .putFloat(prefix+"tp5",(float)plan.tp5).putFloat(prefix+"tp6",(float)plan.tp6)
+                        .apply();
                 } else if(issued>0L){
-                    int wins=prefs.getInt(prefix+"wins",0),losses=prefs.getInt(prefix+"losses",0);
-                    PendingOrderCalibration.Result savedCalibration=PendingOrderCalibration.evaluate(type,wins,losses);
+                    int issueWins=prefs.getInt(prefix+"wins",0),issueLosses=prefs.getInt(prefix+"losses",0);
+                    PendingOrderCalibration.Result savedCalibration=PendingOrderCalibration.evaluate(type,issueWins,issueLosses);
                     if(savedCalibration.eligible()){
                         plan=new PendingOrderPlan(type,savedCalibration,
                             prefs.getFloat(prefix+"trigger",Float.NaN),prefs.getFloat(prefix+"stop",Float.NaN),
@@ -169,42 +173,61 @@ public class MainActivity extends Activity {
                             prefs.getFloat(prefix+"tp5",Float.NaN),prefs.getFloat(prefix+"tp6",Float.NaN),
                             issued,prefs.getLong(prefix+"expires",0L),
                             "مستوى تفعيل محسوب من ATR(14) وسجل M15 التاريخي لهذا النوع",
-                            "إلغاء إذا بلغ السعر وقف الخسارة قبل التفعيل أو انتهت الصلاحية");
+                            "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
                         PendingOrderPlan.Status status=PendingOrderPlan.Status.valueOf(
                             prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name()));
                         if(status==PendingOrderPlan.Status.PENDING && hasLiveQuote){
                             status=plan.evaluate(latestPrice,System.currentTimeMillis());
                             prefs.edit().putString(prefix+"status",status.name()).apply();
                         }
+                        if(status==PendingOrderPlan.Status.ACTIVATED && hasLiveQuote
+                                && "OPEN".equals(prefs.getString(prefix+"outcome","OPEN"))){
+                            boolean buy=PendingOrderPlan.isBuy(type);
+                            boolean stopped=buy?latestPrice<=plan.stop:latestPrice>=plan.stop;
+                            boolean target=buy?latestPrice>=plan.tp1:latestPrice<=plan.tp1;
+                            if(stopped || target){
+                                String outcome=stopped?"STOP_LOSS_HIT":"TP1_HIT";
+                                android.content.SharedPreferences.Editor resultEdit=prefs.edit()
+                                    .putString(prefix+"outcome",outcome);
+                                if(stopped)resultEdit.putInt(prefix+"liveLosses",liveLosses+1);
+                                else resultEdit.putInt(prefix+"liveWins",liveWins+1);
+                                resultEdit.apply();
+                                liveLosses=stopped?liveLosses+1:liveLosses;
+                                liveWins=target?liveWins+1:liveWins;
+                            }
+                        }
                     }
                 }
                 out.append(key).append(": ").append(stats.wins).append(" نجاح / ")
                    .append(stats.losses).append(" خسارة • Wilson 95%: ").append(probability.lowerBoundText)
                    .append(" • عينات محسومة: ").append(stats.completedSamples())
-                   .append(" • ملتبسة مستبعدة: ").append(stats.ambiguous)
-                   .append(" • بلا تفعيل: ").append(stats.noTrigger).append("\n");
+                   .append(" • ملتبسة مستبعدة: ").append(historical.ambiguous)
+                   .append(" • بلا تفعيل: ").append(historical.noTrigger).append("\n");
                 if(plan!=null){
                     String status=prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name());
-                    out.append("  الحالة: ").append(status)
-                       .append(" • التفعيل: ").append(fmt(plan.trigger))
-                       .append(" • SL: ").append(fmt(plan.stop)).append("\\n")
+                    String outcome=prefs.getString(prefix+"outcome","OPEN");
+                    out.append("  الحالة: ").append(status).append(" • نتيجة التفعيل: ").append(outcome)
+                       .append(" • سعر التفعيل: ").append(fmt(plan.trigger))
+                       .append(" • SL: ").append(fmt(plan.stop)).append("\n")
                        .append("  TP1 ").append(fmt(plan.tp1)).append(" | TP2 ").append(fmt(plan.tp2))
-                       .append(" | TP3 ").append(fmt(plan.tp3)).append("\\n")
+                       .append(" | TP3 ").append(fmt(plan.tp3)).append("\n")
                        .append("  TP4 ").append(fmt(plan.tp4)).append(" | TP5 ").append(fmt(plan.tp5))
-                       .append(" | TP6 ").append(fmt(plan.tp6)).append("\\n")
-                       .append("  انتهاء الصلاحية: ").append(localTime(plan.expiresAtMillis/1000L))
-                       .append(" • المتبقي: ").append(String.format(Locale.US,"%02d:%02d",
-                           Math.max(0L,plan.expiresAtMillis-System.currentTimeMillis())/60000L,
-                           (Math.max(0L,plan.expiresAtMillis-System.currentTimeMillis())/1000L)%60L)).append("\n");
+                       .append(" | TP6 ").append(fmt(plan.tp6)).append("\n");
+                    if(PendingOrderPlan.Status.PENDING.name().equals(status)){
+                        long left=Math.max(0L,plan.expiresAtMillis-System.currentTimeMillis());
+                        out.append("  انتهاء الصلاحية: ").append(localTime(plan.expiresAtMillis/1000L))
+                           .append(" • المتبقي: ").append(String.format(Locale.US,"%02d:%02d",
+                               left/60000L,(left/1000L)%60L)).append("\n");
+                    }
                 } else if(!probability.eligible){
-                    out.append("  لا تُعرض خطة: يلزم 50 عينة محسومة وحد Wilson السفلي 95% ≥80%.\\n");
+                    out.append("  لا تُعرض خطة: يلزم 50 عينة محسومة وحد Wilson السفلي 95% ≥80%.\n");
                 } else if(issued>0L){
-                    out.append("  توجد خطة محفوظة؛ لم تُستعد لأن معايرتها الحالية غير مؤهلة.\\n");
+                    out.append("  توجد خطة محفوظة؛ لم تُستعد لأن معايرتها عند الإصدار غير مؤهلة.\n");
                 } else {
-                    out.append("  لا توجد خطة جديدة: يلزم سعر حي وATR مكتمل.\\n");
+                    out.append("  لا توجد خطة جديدة: يلزم سعر حي وATR مكتمل.\n");
                 }
             }catch(Exception error){
-                out.append(key).append(": تعذر التحقق من سجل OHLC؛ لا تُنشأ خطة.\\n");
+                out.append(key).append(": تعذر التحقق من سجل OHLC؛ لا تُنشأ خطة.\n");
             }
         }
         pendingCalibrationView.setText(out.toString());
