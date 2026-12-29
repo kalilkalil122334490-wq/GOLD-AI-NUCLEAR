@@ -290,6 +290,7 @@ final class XausSpotFeed {
                 if(ts<=0||ts>now||now-ts>120)
                     throw new IllegalStateException("توقيت سعر XAUUSD غير حديث");
                 spread=ask-bid;
+                Log.i("GoldLiveFeed","REST quote validated; XAUUSD timestamp="+ts+" mid="+mid);
                 synchronized(this) {
                     if (ts > latestTimestamp) {
                         latestPrice=mid; latestBid=bid; latestAsk=ask;
