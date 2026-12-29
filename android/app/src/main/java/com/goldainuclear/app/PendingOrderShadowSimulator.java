@@ -57,10 +57,13 @@ final class PendingOrderShadowSimulator {
         List<XausSpotFeed.Candle> bars=new ArrayList<>(candles);
         validateBars(bars);
         int wins=0,losses=0,ambiguous=0,noTrigger=0;
-        // One candidate per completed historical candle; no future data enters its levels.
-        for(int i=ATR_PERIOD+1;i<bars.size()-1;i+=expiryBars+1) {
+        long frameSeconds=timeframeSeconds(timeframe);
+        // Anchor candidate selection to absolute candle time so a rolling 1000-bar
+        // feed cannot shift the sample grid and recount the same historical setup.
+        for(int i=ATR_PERIOD+1;i<bars.size()-1;i++) {
             XausSpotFeed.Candle base=bars.get(i);
-            if(!base.fullOhlc || !isContiguous(bars,i-ATR_PERIOD-1,Math.min(bars.size()-2,i+expiryBars),timeframeSeconds(timeframe))) continue;
+            if(Math.floorMod(base.timestamp/frameSeconds,expiryBars+1)!=0) continue;
+            if(!base.fullOhlc || !isContiguous(bars,i-ATR_PERIOD-1,Math.min(bars.size()-2,i+expiryBars),frameSeconds)) continue;
             double atr=atrBefore(bars,i);
             if(!finite(atr)||atr<=0) continue;
             Candidate c=buildCandidate(base.close,atr,type);
