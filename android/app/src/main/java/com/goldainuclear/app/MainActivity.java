@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
         String fingerprint=chartFingerprint();
         // Shadow-track candidate setups while the calibrated 80% gate is still warming up.
         // They remain WAIT in the UI and are not trading recommendations.
-        if(r.candidateDirection!=null && !hasRecordedFingerprint(fingerprint) &&
+        if("WAIT".equals(r.direction) && r.candidateDirection!=null && !hasRecordedFingerprint(fingerprint) &&
            !fingerprint.equals("INSUFFICIENT")) {
             recordSignalOutcome(r.candidateDirection,r.entry,r.stop,r.target1,fingerprint);
         }
@@ -384,9 +384,23 @@ public class MainActivity extends Activity {
     }
 
     private void recordSignalOutcome(String direction,double entry,double stop,double target1,String fingerprint){
-        if(fingerprint==null||fingerprint.equals("INSUFFICIENT")||hasRecordedFingerprint(fingerprint))return;
+        if(fingerprint==null||fingerprint.equals("INSUFFICIENT"))return;
         JSONArray journal=loadOutcomeJournal();
         try{
+            // Promote an existing shadow candidate to a freshly issued signal so its
+            // measured outcome starts at the actual issue quote, not an earlier scan.
+            for(int i=0;i<journal.length();i++){
+                JSONObject existing=journal.optJSONObject(i);
+                if(existing==null||!fingerprint.equals(existing.optString("fingerprint"))||
+                   !TradeWinProbabilityGate.STRATEGY_KEY.equals(existing.optString("strategy_key")))continue;
+                if(!"PENDING".equals(existing.optString("status")))return;
+                existing.put("direction",direction);existing.put("entry",entry);
+                existing.put("stop",stop);existing.put("target1",target1);
+                existing.put("created",System.currentTimeMillis());
+                existing.put("created_quote_ts",latestQuoteTime);
+                saveOutcomeJournal(journal);
+                return;
+            }
             JSONObject item=new JSONObject();
             item.put("fingerprint",fingerprint);item.put("direction",direction);
             item.put("strategy_key",TradeWinProbabilityGate.STRATEGY_KEY);
