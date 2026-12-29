@@ -128,6 +128,25 @@ public class PendingOrderShadowSimulatorTest {
         }
     }
 
+
+    @Test public void finalFormingCandleIsAllowedButNeverUsedForOutcome() {
+        List<XausSpotFeed.Candle> bars=scenario(PendingOrderPlan.Type.BUY_STOP,false,false);
+        bars.set(bars.size()-1,new XausSpotFeed.Candle(19*900,2000,2002,1998,2001,1,false));
+        PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(
+            bars,PendingOrderPlan.Type.BUY_STOP,"M15",2);
+        assertEquals(1,stats.wins);
+        assertEquals(0,stats.losses);
+    }
+
+    @Test public void formingCandleInsideHistoryIsRejected() {
+        List<XausSpotFeed.Candle> bars=scenario(PendingOrderPlan.Type.BUY_STOP,false,false);
+        bars.set(10,new XausSpotFeed.Candle(11*900,2000,2001,1999,2000,1,false));
+        try {
+            PendingOrderShadowSimulator.replay(bars,PendingOrderPlan.Type.BUY_STOP,"M15",2);
+            fail("forming candle must only be allowed at the tail");
+        } catch(IllegalArgumentException expected) { }
+    }
+
     @Test public void allFourTypesHaveSeparateReplayBuckets() {
         List<XausSpotFeed.Candle> bars=flatHistory(40);
         for(PendingOrderPlan.Type t:PendingOrderPlan.Type.values()) {
