@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
         // Shadow-track candidate setups while the calibrated 80% gate is still warming up.
         // They remain WAIT in the UI and are not trading recommendations.
         if("WAIT".equals(r.direction) && r.candidateDirection!=null && !hasRecordedFingerprint(fingerprint) &&
-           !fingerprint.equals("INSUFFICIENT")) {
+           !hasPendingStrategyOutcome() && !fingerprint.equals("INSUFFICIENT")) {
             recordSignalOutcome(r.candidateDirection,r.entry,r.stop,r.target1,fingerprint);
         }
         boolean previouslyResolved=hasResolvedFingerprint(fingerprint);
@@ -370,6 +370,16 @@ public class MainActivity extends Activity {
         }
         return false;
     }
+    private boolean hasPendingStrategyOutcome(){
+        JSONArray journal=loadOutcomeJournal();
+        for(int i=0;i<journal.length();i++){
+            JSONObject item=journal.optJSONObject(i);
+            if(item!=null && TradeWinProbabilityGate.STRATEGY_KEY.equals(item.optString("strategy_key")) &&
+               "PENDING".equals(item.optString("status")))return true;
+        }
+        return false;
+    }
+
     private boolean hasRecordedFingerprint(String fingerprint){
         if(fingerprint==null||fingerprint.equals("INSUFFICIENT"))return false;
         JSONArray journal=loadOutcomeJournal();
