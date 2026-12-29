@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
     private CandlestickChartView chart;
     private TextView priceView, feedStatus, signalView, signalDetails, analystView;
     private TextView homeSignalView, homeSignalDetails, homeSignalExpiry;
-    private TextView tradeRefreshStatus, signalExpiryView, historyView, newsView, pendingCalibrationView;
+    private TextView tradeRefreshStatus, signalExpiryView, historyView, newsView, pendingCalibrationView, smartCalculatorView;
     private GoldNewsFeed.Snapshot latestNews;
     private final Runnable newsRefreshTask = new Runnable() { @Override public void run() { GoldNewsFeed.fetch(snapshot -> { latestNews=snapshot; if(newsView!=null) newsView.setText(snapshot.text); }); uiHandler.postDelayed(this, 15L*60L*1000L); } };
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
@@ -273,6 +273,44 @@ public class MainActivity extends Activity {
         pendingCalibrationView.setText(out.toString());
     }
 
+    private void updateSmartCalculator(SampledSignalEngine.Result r){
+        if(smartCalculatorView==null)return;
+        if(!hasLiveQuote || !Double.isFinite(latestPrice) || latestPrice<=0){
+            smartCalculatorView.setText("الحالة: WAIT • السعر الحي غير متاح أو قديم.\nلن نحسب خطة دخول من سعر غير موثوق.\n"+r.diagnostics);
+            return;
+        }
+        String direction=null, detail=r.detail;
+        double entry=Double.NaN,stop=Double.NaN;
+        double[] targets=new double[6];
+        if(("BUY".equals(lastSignalDirection)||"SELL".equals(lastSignalDirection)) && signalExpiresAt>System.currentTimeMillis()){
+            direction=lastSignalDirection;
+            entry=savedSignalDouble("active_entry",Double.NaN);
+            stop=savedSignalDouble("active_stop",Double.NaN);
+            for(int i=0;i<6;i++)targets[i]=savedSignalDouble("active_target"+(i+1),Double.NaN);
+            if(signalPrefs!=null)detail=signalPrefs.getString("active_details",detail);
+        }else if("BUY".equals(r.direction)||"SELL".equals(r.direction)){
+            direction=r.direction;entry=r.entry;stop=r.stop;
+            targets=new double[]{r.target1,r.target2,r.target3,r.target4,r.target5,r.target6};
+        }
+        if(direction==null || !Double.isFinite(entry) || !Double.isFinite(stop)){
+            smartCalculatorView.setText("المحلل الذكي: WAIT\nالسعر الحالي: "+fmt(latestPrice)
+                +"\nالسبب: "+r.detail+"\n\nقراءة البيانات: "+r.diagnostics
+                +"\nلا تُنشأ مستويات دخول أو أهداف حتى تتفق الأدلة الفنية.");
+            return;
+        }
+        String side="BUY".equals(direction)?"شراء BUY":"بيع SELL";
+        StringBuilder out=new StringBuilder("المحلل الذكي: ").append(side)
+            .append(" • قوة توافق المؤشرات ").append(Math.round(r.confidence*100)).append("/100")
+            .append("\nالسعر المرجعي الحي: ").append(fmt(latestPrice))
+            .append("\nالدخول المحسوب: ").append(fmt(entry))
+            .append("\nوقف الخسارة ATR: ").append(fmt(stop));
+        for(int i=0;i<6;i++)out.append("\nTP").append(i+1).append(": ").append(fmt(targets[i]));
+        out.append("\n\nأسباب التحليل: ").append(detail)
+            .append("\n\n").append(r.diagnostics)
+            .append("\n\nملاحظة: هذه مستويات تحليلية وليست أوامر تنفيذ. حساب اللوت والربح النقدي والهامش يتطلب مواصفات عقد XM وقيمة التحويل المؤكدة.");
+        smartCalculatorView.setText(out.toString());
+    }
+
     private void updateSignal(){
         if(feed==null||signalView==null)return;
         java.util.List<XausSpotFeed.Candle> m1=feed.getCandles("M1");
@@ -288,6 +326,7 @@ public class MainActivity extends Activity {
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(
             m1,m5,m15,m30,h1,h4,d1,latestPrice,latestQuoteTime,
             completedOutcomes[0],completedOutcomes[1]);
+        updateSmartCalculator(r);
         if(!hasLiveQuote){
             // A feed outage is not a new WAIT signal. Preserve an unexpired recommendation
             // visibly and keep its wall-clock expiry countdown running without fresh quotes.
@@ -695,7 +734,13 @@ public class MainActivity extends Activity {
         LinearLayout calculatorScreen=new LinearLayout(this);calculatorScreen.setOrientation(LinearLayout.VERTICAL);
         calculatorScreen.setBackgroundColor(0xFF0B1422);calculatorScreen.setPadding(0,dp(8),0,dp(12));
         calculatorScreen.addView(text("الحاسبة الإلكترونية الذكية",20,true));
-        calculatorScreen.addView(text("أدخل بيانات الخطة. ستُحسب المخاطرة والعقود والأهداف تلقائياً بعد توفير مواصفات عقد XAUUSD المؤكدة من XM.",13,false));
+        calculatorScreen.addView(text("تحليل تلقائي للمؤشرات والسعر والاتجاه، ثم حساب الدخول والوقف وستة أهداف. لا تحتاج إلى إدخال مستويات الصفقة يدوياً.",13,false));
+        smartCalculatorView=text("بانتظار بيانات السوق الحية والشموع المكتملة لتحليل المؤشرات وحساب الخطة تلقائياً…",13,false);
+        smartCalculatorView.setPadding(dp(12),dp(12),dp(12),dp(12));
+        smartCalculatorView.setBackgroundColor(0xFF17263A);
+        calculatorScreen.addView(smartCalculatorView);
+        calculatorScreen.addView(text("حاسبة المخاطرة النقدية (اختيارية)",16,true));
+        calculatorScreen.addView(text("يمكنك استخدام الحقول التالية لسيناريو يدوي. حساب حجم العقد والأرباح النقدية يتطلب مواصفات XM المؤكدة.",12,false));
         android.widget.EditText calcEquity=calcInput("رصيد / حقوق الحساب بعملة الحساب (مثال 1000)");
         android.widget.EditText calcRisk=calcInput("نسبة المخاطرة % (مثال 1)");
         android.widget.EditText calcEntry=calcInput("سعر الدخول");
