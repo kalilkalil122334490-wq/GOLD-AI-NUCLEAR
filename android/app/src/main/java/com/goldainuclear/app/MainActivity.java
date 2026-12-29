@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         b.setOnClickListener(v->setTimeframe(tf));
     }
     private TimeZone brokerTimeZone(long seconds){
-        // JustMarkets server clock follows Eastern European seasonal time:
+        // XM server clock follows Eastern European seasonal time:
         // EET (UTC+2) in winter and EEST (UTC+3) in summer.
         return TimeZone.getTimeZone("Europe/Athens");
     }
@@ -233,11 +233,11 @@ public class MainActivity extends Activity {
                 signalDetails.setText(r.detail+newsWarning(r.direction)+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                     +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
                     +"\nوقت الإصدار: "+localTime(latestQuoteTime)
-                    +"\nتنبيه: مستويات إرشادية من Biquote وليست أسعار تنفيذ لدى JustMarkets.");
+                    +"\nتنبيه: مستويات إرشادية من Biquote وليست أسعار تنفيذ لدى XM.");
                 uiHandler.removeCallbacks(countdownTask); uiHandler.post(countdownTask);
             }
         }
-        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمجلس خوارزمي يضم 10 مجالات تحليل و100 إعداد تصويتي مشتق من قواعد فنية واضحة، ويفحص حتى 400 شمعة عبر M1/M5/M15/M30/H1/H4/D1. هذه ليست 100 خدمة ذكاء اصطناعي مستقلة؛ ويشترط توافق الأطر والمجالات قبل التوصية. Biquote مصدر استرشادي وليس حساب JustMarkets.");
+        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمجلس خوارزمي يضم 10 مجالات تحليل و100 إعداد تصويتي مشتق من قواعد فنية واضحة، ويفحص حتى 400 شمعة عبر M1/M5/M15/M30/H1/H4/D1. هذه ليست 100 خدمة ذكاء اصطناعي مستقلة؛ ويشترط توافق الأطر والمجالات قبل التوصية. Biquote مصدر استرشادي وليس حساب XM.");
         if(historyView!=null) historyView.setText(loadSignalHistory());
         syncHomeSignal();
     }
@@ -414,9 +414,11 @@ public class MainActivity extends Activity {
         app.addView(text("تحليل الذهب الفوري XAUUSD • مصدر مجاني Biquote (بيانات MT5)",14,true));
         LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
         Button chartTab=new Button(this);chartTab.setText("الشارت");chartTab.setAllCaps(false);
-        Button signalsTab=new Button(this);signalsTab.setText("شاشة التوصيات");signalsTab.setAllCaps(false);\n        Button calculatorTab=new Button(this);calculatorTab.setText("الحاسبة الذكية");calculatorTab.setAllCaps(false);
+        Button signalsTab=new Button(this);signalsTab.setText("شاشة التوصيات");signalsTab.setAllCaps(false);
+        Button calculatorTab=new Button(this);calculatorTab.setText("الحاسبة الذكية");calculatorTab.setAllCaps(false);
         tabs.addView(chartTab,new LinearLayout.LayoutParams(0,dp(48),1f));
-        tabs.addView(signalsTab,new LinearLayout.LayoutParams(0,dp(48),1f));\n        tabs.addView(calculatorTab,new LinearLayout.LayoutParams(0,dp(48),1f));app.addView(tabs);
+        tabs.addView(signalsTab,new LinearLayout.LayoutParams(0,dp(48),1f));
+        tabs.addView(calculatorTab,new LinearLayout.LayoutParams(0,dp(48),1f));app.addView(tabs);
 
         ScrollView chartScroll=new ScrollView(this);
         chartScroll.setFillViewport(true);
@@ -451,7 +453,7 @@ public class MainActivity extends Activity {
         zoomControls.addView(zoomIn,new LinearLayout.LayoutParams(0,dp(46),1f));zoomControls.addView(zoomOut,new LinearLayout.LayoutParams(0,dp(46),1f));zoomControls.addView(zoomReset,new LinearLayout.LayoutParams(0,dp(46),1f));
         zoomIn.setOnClickListener(v->chart.zoomIn());zoomOut.setOnClickListener(v->chart.zoomOut());zoomReset.setOnClickListener(v->chart.resetZoom());
         chartScreen.addView(zoomControls);
-        section(chartScreen,"مواعيد التداول والتوقيت","وقت إصدار الإشارة معروض بتوقيت تركيا المحلي (Europe/Istanbul)، وليس كتوقيت خادم JustMarkets. جدول الجلسة المعروض تقديري وقد يختلف حسب العطلات ومواصفات رمز XAUUSD لدى الوسيط؛ تحقق من ساعات التداول داخل MT5. مصدر السعر والشموع Biquote استرشادي وليس اتصالاً بحساب JustMarkets.");
+        section(chartScreen,"مواعيد التداول والتوقيت","وقت إصدار الإشارة معروض بتوقيت تركيا المحلي (Europe/Istanbul)، وليس كتوقيت خادم XM. جدول الجلسة المعروض تقديري وقد يختلف حسب العطلات ومواصفات رمز XAUUSD لدى الوسيط؛ تحقق من ساعات التداول داخل MT5. مصدر السعر والشموع Biquote استرشادي وليس اتصالاً بحساب XM.");
         chartScroll.addView(chartScreen);
 
         ScrollView signalsScroll=new ScrollView(this);
@@ -465,7 +467,7 @@ public class MainActivity extends Activity {
         section(signalsScreen,"شروط التوصية","يشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات في M1 وM5 وM15، مع مراجعة مجلس المحللين للأطر السبعة M1 وM5 وM15 وM30 وH1 وH4 وD1. لا تصدر BUY/SELL إلا إذا اتفقت الأطر السبعة والمجالات المتخصصة، وكان السعر حياً؛ وإلا فالقرار WAIT.");
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
-        section(signalsScreen,"التوصيات المعلقة","لن ننشئ BUY LIMIT أو SELL LIMIT أو BUY STOP أو SELL STOP قبل تفعيل سجل بيانات موثوق وآلية صلاحية ومتابعة. لا توجد أوامر حقيقية على JustMarkets.");
+        section(signalsScreen,"التوصيات المعلقة","لن ننشئ BUY LIMIT أو SELL LIMIT أو BUY STOP أو SELL STOP قبل تفعيل سجل بيانات موثوق وآلية صلاحية ومتابعة. لا توجد أوامر حقيقية على XM.");
         newsView=text("جارٍ جلب عناوين الأخبار الاقتصادية المجانية…",13,false);
         section(signalsScreen,"تأكيد الأخبار الاقتصادية","عناوين RSS من Kitco وFederal Reserve وBLS. تحليل الميل بالكلمات مفتاحي وتقريبي، وليس قراءة خبرية عميقة أو توصية مستقلة.");
         signalsScreen.addView(newsView);
@@ -527,7 +529,8 @@ public class MainActivity extends Activity {
         calculatorScreen.addView(text("حماية الدقة: لا نفترض حجم العقد أو قيمة التيك أو الرافعة أو الهامش أو الحد الأدنى للعقد لدى XM. هذه الحاسبة لا تنفذ أوامر تداول.",12,false));
         calculatorScroll.addView(calculatorScreen);
         chartTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.VISIBLE);signalsScroll.setVisibility(ScrollView.GONE);calculatorScroll.setVisibility(ScrollView.GONE);});
-        signalsTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.GONE);signalsScroll.setVisibility(ScrollView.VISIBLE);calculatorScroll.setVisibility(ScrollView.GONE);signalsScroll.scrollTo(0,0);});\n        calculatorTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.GONE);signalsScroll.setVisibility(ScrollView.GONE);calculatorScroll.setVisibility(ScrollView.VISIBLE);calculatorScroll.scrollTo(0,0);});
+        signalsTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.GONE);signalsScroll.setVisibility(ScrollView.VISIBLE);calculatorScroll.setVisibility(ScrollView.GONE);signalsScroll.scrollTo(0,0);});
+        calculatorTab.setOnClickListener(v->{chartScroll.setVisibility(ScrollView.GONE);signalsScroll.setVisibility(ScrollView.GONE);calculatorScroll.setVisibility(ScrollView.VISIBLE);calculatorScroll.scrollTo(0,0);});
         app.addView(chartScroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
         app.addView(signalsScroll,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));
         signalsScroll.setVisibility(ScrollView.GONE);setContentView(app);
