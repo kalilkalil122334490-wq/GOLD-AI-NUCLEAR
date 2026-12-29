@@ -78,7 +78,7 @@ final class PendingOrderShadowSimulator {
 
     private static Outcome evaluateCandidate(List<XausSpotFeed.Candle> bars,int baseIndex,
                                                Candidate c,PendingOrderPlan.Type type,int expiryBars) {
-        int last=Math.min(bars.size()-1,baseIndex+expiryBars);
+        int last=Math.min(bars.size()-2,baseIndex+expiryBars);
         boolean activated=false;
         for(int j=baseIndex+1;j<=last;j++) {
             XausSpotFeed.Candle b=bars.get(j);
