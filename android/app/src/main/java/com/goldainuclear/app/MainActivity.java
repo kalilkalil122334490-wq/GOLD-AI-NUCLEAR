@@ -445,6 +445,44 @@ public class MainActivity extends Activity {
         return conflict?"\nتحذير: الميل الإخباري المتاح يعاكس اتجاه الإشارة؛ تحقق من الخبر الأصلي قبل أي قرار.":"\n"+latestNews.confirmation();
     }
 
+
+    private void testPhoneNotifications(){
+        createNotificationChannel();
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},2108);
+            return;
+        }
+        NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+        if(manager==null)return;
+        if(!manager.areNotificationsEnabled() || (Build.VERSION.SDK_INT>=26 &&
+                manager.getNotificationChannel(NOTIFICATION_CHANNEL)!=null &&
+                manager.getNotificationChannel(NOTIFICATION_CHANNEL).getImportance()==NotificationManager.IMPORTANCE_NONE)){
+            Intent settings=new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+            settings.putExtra("android.provider.extra.APP_PACKAGE",getPackageName());
+            startActivity(settings);
+            return;
+        }
+        Notification.Builder builder=Build.VERSION.SDK_INT>=26
+                ?new Notification.Builder(this,NOTIFICATION_CHANNEL):new Notification.Builder(this);
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("GOLD AI NUCLEAR • اختبار الإشعارات")
+                .setContentText("الإشعارات تعمل على هذا الهاتف.")
+                .setAutoCancel(true);
+        if(Build.VERSION.SDK_INT<26)builder.setPriority(Notification.PRIORITY_HIGH);
+        manager.notify(2108,builder.build());
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==2108){
+            if(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED){
+                testPhoneNotifications();
+            }else{
+                android.widget.Toast.makeText(this,"إذن الإشعارات مرفوض. فعّله من إعدادات التطبيق.",android.widget.Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     private void createNotificationChannel(){
         if(Build.VERSION.SDK_INT>=26){
             NotificationChannel channel=new NotificationChannel(NOTIFICATION_CHANNEL,"تنبيهات توصيات الذهب",NotificationManager.IMPORTANCE_HIGH);
@@ -726,6 +764,11 @@ public class MainActivity extends Activity {
         refresh.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF35C477));
         refresh.setOnClickListener(v->{tradeRefreshStatus.setText("جارٍ طلب تحديث السعر والشموع من المصدر…");feed.refreshNow();});
         signalsScreen.addView(refresh,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(50)));
+        Button testNotifications=new Button(this);
+        testNotifications.setText("اختبار إشعارات الهاتف");
+        testNotifications.setAllCaps(false);
+        testNotifications.setOnClickListener(v->testPhoneNotifications());
+        signalsScreen.addView(testNotifications,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(48)));
         historyView=text(loadSignalHistory(),12,false);signalsScreen.addView(historyView);
         tradeRefreshStatus=text("لا توجد توصيات نشطة بعد.",12,false);signalsScreen.addView(tradeRefreshStatus);
         signalsScroll.addView(signalsScreen);
