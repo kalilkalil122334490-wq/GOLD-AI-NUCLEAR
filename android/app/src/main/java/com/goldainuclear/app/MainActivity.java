@@ -140,7 +140,11 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> h1=feed.getCandles("H1");
         java.util.List<XausSpotFeed.Candle> h4=feed.getCandles("H4");
         java.util.List<XausSpotFeed.Candle> d1=feed.getCandles("D1");
-        SampledSignalEngine.Result r=SampledSignalEngine.consensus(m1,m5,m15,m30,h1,h4,d1,latestPrice,latestQuoteTime);
+        evaluateSignalOutcomes();
+        int[] completedOutcomes=completedTradeOutcomes();
+        SampledSignalEngine.Result r=SampledSignalEngine.consensus(
+            m1,m5,m15,m30,h1,h4,d1,latestPrice,latestQuoteTime,
+            completedOutcomes[0],completedOutcomes[1]);
         if(!hasLiveQuote){
             // A feed outage is not a new WAIT signal. Preserve an unexpired recommendation
             // visibly and keep its wall-clock expiry countdown running without fresh quotes.
@@ -194,7 +198,6 @@ public class MainActivity extends Activity {
                 .putString("last_terminal_status","EXPIRED").apply();
             lastSignalDirection="WAIT";signalExpiresAt=0L;
         }
-        evaluateSignalOutcomes();
         String fingerprint=chartFingerprint();
         boolean previouslyResolved=hasResolvedFingerprint(fingerprint);
         boolean actionable=!r.direction.equals("WAIT") && !previouslyResolved;
@@ -304,6 +307,19 @@ public class MainActivity extends Activity {
         try{return new JSONArray(signalPrefs.getString("outcome_journal","[]"));}
         catch(Exception ignored){return new JSONArray();}
     }
+    private int[] completedTradeOutcomes(){
+        int wins=0,losses=0;
+        JSONArray journal=loadOutcomeJournal();
+        for(int i=0;i<journal.length();i++){
+            JSONObject item=journal.optJSONObject(i);
+            if(item==null || !TradeWinProbabilityGate.STRATEGY_KEY.equals(item.optString("strategy_key")))continue;
+            String status=item.optString("status");
+            if("SUCCESS".equals(status))wins++;
+            else if("FAILED".equals(status))losses++;
+        }
+        return new int[]{wins,losses};
+    }
+
     private void saveOutcomeJournal(JSONArray journal){
         signalPrefs.edit().putString("outcome_journal",journal.toString()).apply();
     }
@@ -354,6 +370,7 @@ public class MainActivity extends Activity {
         try{
             JSONObject item=new JSONObject();
             item.put("fingerprint",fingerprint);item.put("direction",r.direction);
+            item.put("strategy_key",TradeWinProbabilityGate.STRATEGY_KEY);
             item.put("entry",r.entry);item.put("stop",r.stop);item.put("target1",r.target1);
             item.put("created",System.currentTimeMillis());item.put("created_quote_ts",latestQuoteTime);item.put("status","PENDING");
             journal.put(item);
