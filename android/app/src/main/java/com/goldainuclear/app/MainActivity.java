@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
                     if(terminal && lastClosedBar>issuedBar){
                         prefs.edit().remove(prefix+"issued").remove(prefix+"expires")
                             .remove(prefix+"wins").remove(prefix+"losses").remove(prefix+"status")
-                            .remove(prefix+"outcome").remove(prefix+"trigger").remove(prefix+"stop")
+                            .remove(prefix+"outcome").remove(prefix+"trigger").remove(prefix+"stop").remove(prefix+"invalidation")
                             .remove(prefix+"tp1").remove(prefix+"tp2").remove(prefix+"tp3")
                             .remove(prefix+"tp4").remove(prefix+"tp5").remove(prefix+"tp6")
                             .remove(prefix+"sourceBar").apply();
@@ -178,6 +178,7 @@ public class MainActivity extends Activity {
                         .putString(prefix+"status",PendingOrderPlan.Status.PENDING.name())
                         .putString(prefix+"outcome","OPEN")
                         .putFloat(prefix+"trigger",(float)plan.trigger).putFloat(prefix+"stop",(float)plan.stop)
+                        .putFloat(prefix+"invalidation",(float)plan.invalidationPrice)
                         .putFloat(prefix+"tp1",(float)plan.tp1).putFloat(prefix+"tp2",(float)plan.tp2)
                         .putFloat(prefix+"tp3",(float)plan.tp3).putFloat(prefix+"tp4",(float)plan.tp4)
                         .putFloat(prefix+"tp5",(float)plan.tp5).putFloat(prefix+"tp6",(float)plan.tp6)
@@ -188,7 +189,7 @@ public class MainActivity extends Activity {
                     if(savedCalibration.eligible()){
                         plan=new PendingOrderPlan(type,savedCalibration,
                             prefs.getFloat(prefix+"trigger",Float.NaN),prefs.getFloat(prefix+"stop",Float.NaN),
-                            prefs.getFloat(prefix+"tp1",Float.NaN),prefs.getFloat(prefix+"tp2",Float.NaN),
+                            prefs.getFloat(prefix+"invalidation",Float.NaN),prefs.getFloat(prefix+"tp1",Float.NaN),prefs.getFloat(prefix+"tp2",Float.NaN),
                             prefs.getFloat(prefix+"tp3",Float.NaN),prefs.getFloat(prefix+"tp4",Float.NaN),
                             prefs.getFloat(prefix+"tp5",Float.NaN),prefs.getFloat(prefix+"tp6",Float.NaN),
                             issued,prefs.getLong(prefix+"expires",0L),
@@ -228,7 +229,8 @@ public class MainActivity extends Activity {
                     String outcome=prefs.getString(prefix+"outcome","OPEN");
                     out.append("  الحالة: ").append(status).append(" • نتيجة التفعيل: ").append(outcome)
                        .append(" • سعر التفعيل: ").append(fmt(plan.trigger))
-                       .append(" • SL: ").append(fmt(plan.stop)).append("\n")
+                       .append(" • SL: ").append(fmt(plan.stop))
+                       .append(" • الإبطال قبل التفعيل: ").append(Double.isFinite(plan.invalidationPrice)?fmt(plan.invalidationPrice):"وقف الخسارة").append("\n")
                        .append("  TP1 ").append(fmt(plan.tp1)).append(" | TP2 ").append(fmt(plan.tp2))
                        .append(" | TP3 ").append(fmt(plan.tp3)).append("\n")
                        .append("  TP4 ").append(fmt(plan.tp4)).append(" | TP5 ").append(fmt(plan.tp5))
