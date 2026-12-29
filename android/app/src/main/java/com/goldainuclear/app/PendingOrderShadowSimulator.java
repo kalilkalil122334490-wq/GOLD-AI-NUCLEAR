@@ -60,7 +60,7 @@ final class PendingOrderShadowSimulator {
         // One candidate per completed historical candle; no future data enters its levels.
         for(int i=ATR_PERIOD+1;i<bars.size()-1;i+=expiryBars+1) {
             XausSpotFeed.Candle base=bars.get(i);
-            if(!base.fullOhlc) continue;
+            if(!base.fullOhlc || !isContiguous(bars,i-ATR_PERIOD-1,Math.min(bars.size()-2,i+expiryBars),timeframeSeconds(timeframe))) continue;
             double atr=atrBefore(bars,i);
             if(!finite(atr)||atr<=0) continue;
             Candidate c=buildCandidate(base.close,atr,type);
@@ -160,6 +160,21 @@ final class PendingOrderShadowSimulator {
                     ||b.timestamp<=previous)
                 throw new IllegalArgumentException("بيانات OHLC غير مكتملة أو غير مرتبة زمنياً");
             previous=b.timestamp;
+        }
+    }
+
+
+    private static boolean isContiguous(List<XausSpotFeed.Candle> bars,int start,int end,long seconds) {
+        if(start<0||end>=bars.size()||end<=start)return false;
+        for(int i=start+1;i<=end;i++)
+            if(bars.get(i).timestamp-bars.get(i-1).timestamp!=seconds)return false;
+        return true;
+    }
+    private static long timeframeSeconds(String tf) {
+        switch(tf) {
+            case "M1":return 60L; case "M5":return 300L; case "M15":return 900L;
+            case "M30":return 1800L; case "H1":return 3600L; case "H4":return 14400L;
+            case "D1":return 86400L; default:throw new IllegalArgumentException("إطار غير مدعوم");
         }
     }
 
