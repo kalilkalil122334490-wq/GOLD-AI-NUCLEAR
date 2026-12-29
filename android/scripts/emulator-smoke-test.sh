@@ -44,4 +44,7 @@ else
   grep -E "GoldLiveFeed|XausSpotFeed" "$DIAG/logcat.txt" | tail -n 80 || true
   exit 1
 fi
+echo "SIGNALR_DIAGNOSTICS_BEGIN"
+grep -E "GoldLiveFeed|XausSpotFeed" "$DIAG/logcat.txt" | tail -n 120 || true
+echo "SIGNALR_DIAGNOSTICS_END"
 echo "ALL_EMULATOR_CHECKS=PASS"
