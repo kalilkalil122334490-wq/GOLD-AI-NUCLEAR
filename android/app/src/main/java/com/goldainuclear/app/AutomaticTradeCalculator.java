@@ -56,7 +56,9 @@ public final class AutomaticTradeCalculator {
                      double target3, double spread,
                      double conversionToAccountCurrency, ContractSpec spec) {
             this(isBuy,equity,riskPercent,entry,stop,target1,target2,target3,
-                 target3+(target3-target2),target3+2*(target3-target2),target3+3*(target3-target2),
+                 isBuy?target3+(target3-target2):target3-(target3-target2),
+                 isBuy?target3+2*(target3-target2):target3-2*(target3-target2),
+                 isBuy?target3+3*(target3-target2):target3-3*(target3-target2),
                  spread,conversionToAccountCurrency,spec);
         }
 
@@ -100,7 +102,7 @@ public final class AutomaticTradeCalculator {
         static Result unavailable(String why) {
             return new Result(false, why, Double.NaN, Double.NaN, Double.NaN,
                     Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
-                    Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
+                    Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
         }
     }
 
