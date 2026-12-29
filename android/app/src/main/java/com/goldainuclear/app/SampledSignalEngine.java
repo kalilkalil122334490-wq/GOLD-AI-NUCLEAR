@@ -24,7 +24,7 @@ final class SampledSignalEngine {
                             List<XausSpotFeed.Candle> h1,
                             List<XausSpotFeed.Candle> h4,
                             List<XausSpotFeed.Candle> d1,
-                            double livePrice, long quoteTime) {
+                            double livePrice, long quoteTime, int historicalWins, int historicalLosses) {
         long now=System.currentTimeMillis()/1000L;
         Frame a=frame(m1,60,now,2), b=frame(m5,300,now,1), c=frame(m15,900,now,2);
         String diagnostic="شموع OHLC مكتملة متتالية: M1 "+a.validBars+"/35 • M5 "+b.validBars+
@@ -49,10 +49,16 @@ final class SampledSignalEngine {
         AnalystCouncil.Result council=AnalystCouncil.review(m1,m5,m15,m30,h1,h4,d1);
         String councilText=council.report;
         if(!council.direction.equals(a.direction>0?"BUY":"SELL"))
-            return waitFor("محرك M1/M5/M15 متفق، لكن مجلس المحللين لم يؤكد الاتجاه عبر الأطر السبعة M1/M5/M15/M30/H1/H4/D1 مع 65/100 و7 تخصصات من 10؛ لا دخول.",diagnostic+"\n"+councilText);
+            return waitFor("محرك M1/M5/M15 متفق، لكن مجلس المحللين لم يؤكد الاتجاه عبر الأطر السبعة M1/M5/M15/M30/H1/H4/D1؛ لا دخول.",diagnostic+"\n"+councilText);
+        TradeWinProbabilityGate.Result probability=TradeWinProbabilityGate.evaluate(historicalWins,historicalLosses);
+        if(!probability.eligible)
+            return waitFor("بوابة نجاح 80%: WAIT. لا توجد بعد عينة مكتملة كافية أو لم يتجاوز الحد الإحصائي الأدنى 80%. النتائج المؤهلة "+probability.samples+"، نسبة الفوز "+probability.winRateText+"، الحد الأدنى لفاصل الثقة 95% "+probability.lowerBoundText+".",diagnostic+"\n"+councilText);
+        String probabilityText="\nاحتمال الفوز التاريخي للاستراتيجية: "+probability.winRateText+
+            " • الحد الأدنى لفاصل الثقة 95%: "+probability.lowerBoundText+
+            " • العينة: "+probability.samples+" صفقة مكتملة (TP1 قبل SL). هذه إحصاءات تاريخية وليست ضماناً.";
         if(a.direction>0)
-            return new Result("BUY","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين. المستويات إرشادية من OHLC.",diagnostic+"\n"+councilText,score,entry,entry-risk,entry+risk,entry+2*risk);
-        return new Result("SELL","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين. المستويات إرشادية من ATR.",diagnostic+"\n"+councilText,score,entry,entry+risk,entry-risk,entry-2*risk);
+            return new Result("BUY","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين."+probabilityText+" المستويات إرشادية من OHLC.",diagnostic+"\n"+councilText,score,entry,entry-risk,entry+risk,entry+2*risk);
+        return new Result("SELL","توافق اتجاهي M1 + M5 + M15، مع إجماع مجلس المحللين."+probabilityText+" المستويات إرشادية من ATR.",diagnostic+"\n"+councilText,score,entry,entry+risk,entry-risk,entry-2*risk);
     }
 
     private static Result waitFor(String reason,String diagnostics) {
