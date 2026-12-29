@@ -58,7 +58,7 @@ final class PendingOrderShadowSimulator {
         validateBars(bars);
         int wins=0,losses=0,ambiguous=0,noTrigger=0;
         // One candidate per completed historical candle; no future data enters its levels.
-        for(int i=ATR_PERIOD;i<bars.size()-1;i++) {
+        for(int i=ATR_PERIOD+1;i<bars.size()-1;i++) {
             XausSpotFeed.Candle base=bars.get(i);
             if(!base.fullOhlc) continue;
             double atr=atrBefore(bars,i);
