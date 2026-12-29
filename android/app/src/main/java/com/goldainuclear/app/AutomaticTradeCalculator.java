@@ -46,7 +46,7 @@ public final class AutomaticTradeCalculator {
         public final double stop;
         public final double target1;
         public final double target2;
-        public final double target3;
+        public final double target3, target4, target5, target6;
         public final double spread;
         public final double conversionToAccountCurrency;
         public final ContractSpec spec;
@@ -55,6 +55,14 @@ public final class AutomaticTradeCalculator {
                      double entry, double stop, double target1, double target2,
                      double target3, double spread,
                      double conversionToAccountCurrency, ContractSpec spec) {
+            this(isBuy,equity,riskPercent,entry,stop,target1,target2,target3,
+                 target3+(target3-target2),target3+2*(target3-target2),target3+3*(target3-target2),
+                 spread,conversionToAccountCurrency,spec);
+        }
+
+        public Input(boolean isBuy,double equity,double riskPercent,double entry,double stop,
+                     double target1,double target2,double target3,double target4,double target5,double target6,
+                     double spread,double conversionToAccountCurrency,ContractSpec spec) {
             this.isBuy = isBuy;
             this.equity = equity;
             this.riskPercent = riskPercent;
@@ -63,6 +71,7 @@ public final class AutomaticTradeCalculator {
             this.target1 = target1;
             this.target2 = target2;
             this.target3 = target3;
+            this.target4 = target4; this.target5 = target5; this.target6 = target6;
             this.spread = spread;
             this.conversionToAccountCurrency = conversionToAccountCurrency;
             this.spec = spec;
@@ -73,24 +82,25 @@ public final class AutomaticTradeCalculator {
         public final boolean available;
         public final String reason;
         public final double riskCash, lots, stopLossCash;
-        public final double target1Profit, target2Profit, target3Profit;
-        public final double rewardRisk1, rewardRisk2, rewardRisk3, spreadCost, estimatedMargin;
+        public final double target1Profit, target2Profit, target3Profit, target4Profit, target5Profit, target6Profit;
+        public final double rewardRisk1, rewardRisk2, rewardRisk3, rewardRisk4, rewardRisk5, rewardRisk6, spreadCost, estimatedMargin;
 
         private Result(boolean available, String reason, double riskCash, double lots,
-                       double stopLossCash, double p1, double p2, double p3,
-                       double rr1, double rr2, double rr3, double spreadCost,
+                       double stopLossCash, double p1, double p2, double p3, double p4, double p5, double p6,
+                       double rr1, double rr2, double rr3, double rr4, double rr5, double rr6, double spreadCost,
                        double margin) {
             this.available=available; this.reason=reason; this.riskCash=riskCash;
             this.lots=lots; this.stopLossCash=stopLossCash; this.target1Profit=p1;
-            this.target2Profit=p2; this.target3Profit=p3; this.rewardRisk1=rr1;
-            this.rewardRisk2=rr2; this.rewardRisk3=rr3; this.spreadCost=spreadCost;
+            this.target2Profit=p2; this.target3Profit=p3; this.target4Profit=p4; this.target5Profit=p5; this.target6Profit=p6;
+            this.rewardRisk1=rr1; this.rewardRisk2=rr2; this.rewardRisk3=rr3;
+            this.rewardRisk4=rr4; this.rewardRisk5=rr5; this.rewardRisk6=rr6; this.spreadCost=spreadCost;
             this.estimatedMargin=margin;
         }
 
         static Result unavailable(String why) {
             return new Result(false, why, Double.NaN, Double.NaN, Double.NaN,
-                    Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
-                    Double.NaN, Double.NaN, Double.NaN);
+                    Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN,
+                    Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
         }
     }
 
@@ -107,7 +117,11 @@ public final class AutomaticTradeCalculator {
             return Result.unavailable("مسافة وقف الخسارة غير صالحة");
         if (!validTarget(in.isBuy, in.entry, in.target1)
                 || !validTarget(in.isBuy, in.entry, in.target2)
-                || !validTarget(in.isBuy, in.entry, in.target3))
+                || !validTarget(in.isBuy, in.entry, in.target3)
+                || !validTarget(in.isBuy,in.entry,in.target4) || !validTarget(in.isBuy,in.entry,in.target5)
+                || !validTarget(in.isBuy,in.entry,in.target6)
+                || (in.isBuy ? !(in.target1<in.target2&&in.target2<in.target3&&in.target3<in.target4&&in.target4<in.target5&&in.target5<in.target6)
+                             : !(in.target1>in.target2&&in.target2>in.target3&&in.target3>in.target4&&in.target4>in.target5&&in.target5>in.target6)))
             return Result.unavailable("يجب أن تقع الأهداف في اتجاه الصفقة");
         ContractSpec s = in.spec;
         double cashRisk = in.equity * in.riskPercent / 100.0;
@@ -124,13 +138,14 @@ public final class AutomaticTradeCalculator {
         double p1 = profit(in, in.target1, lots);
         double p2 = profit(in, in.target2, lots);
         double p3 = profit(in, in.target3, lots);
+        double p4=profit(in,in.target4,lots), p5=profit(in,in.target5,lots), p6=profit(in,in.target6,lots);
         double spreadCost = (in.spread / s.tickSize) * s.tickValuePerLot
                 * lots * in.conversionToAccountCurrency;
         double margin = in.entry * s.contractSize * lots * s.marginRate
                 * in.conversionToAccountCurrency;
         return new Result(true, "تم الحساب باستخدام مواصفات عقد مُدخلة/متحقق منها",
-                cashRisk, lots, actualRisk, p1, p2, p3,
-                p1/actualRisk, p2/actualRisk, p3/actualRisk, spreadCost, margin);
+                cashRisk,lots,actualRisk,p1,p2,p3,p4,p5,p6,
+                p1/actualRisk,p2/actualRisk,p3/actualRisk,p4/actualRisk,p5/actualRisk,p6/actualRisk,spreadCost,margin);
     }
 
     private static double profit(Input in, double target, double lots) {
