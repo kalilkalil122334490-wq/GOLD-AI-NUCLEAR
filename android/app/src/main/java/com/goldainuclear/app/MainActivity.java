@@ -223,11 +223,15 @@ public class MainActivity extends Activity {
                 signalExpiresAt=System.currentTimeMillis()+15L*60L*1000L;
                 String originalDetails=r.detail+newsWarning(r.direction)+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                     +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
+                    +"\nالهدف الثالث: "+fmt(r.target3)+"\nالهدف الرابع: "+fmt(r.target4)
+                    +"\nالهدف الخامس: "+fmt(r.target5)+"\nالهدف السادس: "+fmt(r.target6)
                     +"\nوقت الإصدار: "+localTime(latestQuoteTime);
                 signalPrefs.edit().putString("last_direction",lastSignalDirection).putLong("expires_at",signalExpiresAt)
                     .putString("active_direction",r.direction).putString("active_entry",Double.toString(r.entry))
                     .putString("active_stop",Double.toString(r.stop)).putString("active_target1",Double.toString(r.target1))
-                    .putString("active_target2",Double.toString(r.target2)).putString("active_details",originalDetails)
+                    .putString("active_target2",Double.toString(r.target2)).putString("active_target3",Double.toString(r.target3))
+                    .putString("active_target4",Double.toString(r.target4)).putString("active_target5",Double.toString(r.target5))
+                    .putString("active_target6",Double.toString(r.target6)).putString("active_details",originalDetails)
                     .putLong("active_issued_at",latestQuoteTime*1000L).putString("last_terminal_status","ACTIVE").apply();
                 recordSignalOutcome(r.direction,r.entry,r.stop,r.target1,fingerprint);
                 saveSignalHistory(r); postSignalNotification(r);
@@ -241,6 +245,8 @@ public class MainActivity extends Activity {
                 signalView.setTextColor(r.direction.equals("BUY")?0xFF16803C:0xFFCF3030);
                 signalDetails.setText(r.detail+newsWarning(r.direction)+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                     +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
+                    +"\nالهدف الثالث: "+fmt(r.target3)+"\nالهدف الرابع: "+fmt(r.target4)
+                    +"\nالهدف الخامس: "+fmt(r.target5)+"\nالهدف السادس: "+fmt(r.target6)
                     +"\nوقت الإصدار: "+localTime(latestQuoteTime)
                     +"\nتنبيه: مستويات إرشادية من Biquote وليست أسعار تنفيذ لدى XM.");
                 uiHandler.removeCallbacks(countdownTask); uiHandler.post(countdownTask);
@@ -274,7 +280,7 @@ public class MainActivity extends Activity {
         Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,NOTIFICATION_CHANNEL):new Notification.Builder(this);
         builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("GOLD AI NUCLEAR • "+r.direction)
             .setContentText("دخول "+fmt(r.entry)+" • وقف "+fmt(r.stop)+" • صلاحية 15 دقيقة")
-            .setStyle(new Notification.BigTextStyle().bigText(r.detail+" • دخول "+fmt(r.entry)+" • وقف "+fmt(r.stop)+" • الأهداف "+fmt(r.target1)+" / "+fmt(r.target2)))
+            .setStyle(new Notification.BigTextStyle().bigText(r.detail+" • دخول "+fmt(r.entry)+" • وقف "+fmt(r.stop)+" • TP1–TP6: "+fmt(r.target1)+" / "+fmt(r.target2)+" / "+fmt(r.target3)+" / "+fmt(r.target4)+" / "+fmt(r.target5)+" / "+fmt(r.target6)))
             .setContentIntent(pending).setAutoCancel(true);
         if(Build.VERSION.SDK_INT<26)builder.setPriority(Notification.PRIORITY_HIGH);
         manager.notify(2107,builder.build());
@@ -552,6 +558,9 @@ public class MainActivity extends Activity {
         android.widget.EditText calcTp1=calcInput("الهدف الأول");
         android.widget.EditText calcTp2=calcInput("الهدف الثاني");
         android.widget.EditText calcTp3=calcInput("الهدف الثالث");
+        android.widget.EditText calcTp4=calcInput("الهدف الرابع");
+        android.widget.EditText calcTp5=calcInput("الهدف الخامس");
+        android.widget.EditText calcTp6=calcInput("الهدف السادس");
         android.widget.EditText calcSpread=calcInput("السبريد السعري (اختياري، 0 إذا غير معروف)");
         android.widget.RadioGroup calcSide=new android.widget.RadioGroup(this);calcSide.setOrientation(android.widget.RadioGroup.HORIZONTAL);
         android.widget.RadioButton calcBuy=new android.widget.RadioButton(this);calcBuy.setText("شراء BUY");calcBuy.setTextColor(0xFFE5EDF7);calcBuy.setId(android.view.View.generateViewId());calcBuy.setChecked(true);
@@ -559,7 +568,7 @@ public class MainActivity extends Activity {
         calcSide.addView(calcBuy);calcSide.addView(calcSell);calculatorScreen.addView(calcSide);
         calculatorScreen.addView(calcEquity);calculatorScreen.addView(calcRisk);calculatorScreen.addView(calcEntry);
         calculatorScreen.addView(calcStop);calculatorScreen.addView(calcTp1);calculatorScreen.addView(calcTp2);
-        calculatorScreen.addView(calcTp3);calculatorScreen.addView(calcSpread);
+        calculatorScreen.addView(calcTp3);calculatorScreen.addView(calcTp4);calculatorScreen.addView(calcTp5);calculatorScreen.addView(calcTp6);calculatorScreen.addView(calcSpread);
         TextView calcResult=text("الحاسبة جاهزة. أدخل بياناتك ثم اضغط احسب الخطة.",14,false);calculatorScreen.addView(calcResult);
         Button calcButton=new Button(this);calcButton.setText("احسب خطة الصفقة تلقائياً");calcButton.setAllCaps(false);
         calcButton.setOnClickListener(v->{
@@ -571,15 +580,19 @@ public class MainActivity extends Activity {
                 double t1=Double.parseDouble(calcTp1.getText().toString().trim());
                 double t2=Double.parseDouble(calcTp2.getText().toString().trim());
                 double t3=Double.parseDouble(calcTp3.getText().toString().trim());
+                double t4=Double.parseDouble(calcTp4.getText().toString().trim());
+                double t5=Double.parseDouble(calcTp5.getText().toString().trim());
+                double t6=Double.parseDouble(calcTp6.getText().toString().trim());
                 String sp=calcSpread.getText().toString().trim();double spread=sp.isEmpty()?0:Double.parseDouble(sp);
                 AutomaticTradeCalculator.Input input=new AutomaticTradeCalculator.Input(
-                    calcBuy.isChecked(),eq,risk,entry,stop,t1,t2,t3,spread,Double.NaN,null);
+                    calcBuy.isChecked(),eq,risk,entry,stop,t1,t2,t3,t4,t5,t6,spread,Double.NaN,null);
                 AutomaticTradeCalculator.Result result=AutomaticTradeCalculator.calculate(input);
                 calcResult.setText(result.available
                     ? "المخاطرة: "+fmt(result.stopLossCash)+" • العقد: "+result.lots
                       +"\\nTP1: "+fmt(result.target1Profit)+" | TP2: "+fmt(result.target2Profit)
-                      +" | TP3: "+fmt(result.target3Profit)
-                      +"\\nR:R "+String.format(Locale.US,"%.2f / %.2f / %.2f",result.rewardRisk1,result.rewardRisk2,result.rewardRisk3)
+                      +" | TP3: "+fmt(result.target3Profit)+" | TP4: "+fmt(result.target4Profit)
+                      +" | TP5: "+fmt(result.target5Profit)+" | TP6: "+fmt(result.target6Profit)
+                      +"\\nR:R "+String.format(Locale.US,"%.2f / %.2f / %.2f / %.2f / %.2f / %.2f",result.rewardRisk1,result.rewardRisk2,result.rewardRisk3,result.rewardRisk4,result.rewardRisk5,result.rewardRisk6)
                       +"\\nالسبريد: "+fmt(result.spreadCost)+" • الهامش التقديري: "+fmt(result.estimatedMargin)
                     : "الحساب غير مكتمل: "+result.reason
                       +"\\nتم التحقق من المدخلات، لكن لا يمكن حساب حجم العقد أو الأرباح النقدية دون مواصفات XM المؤكدة وقيمة التحويل لعملة الحساب.");
