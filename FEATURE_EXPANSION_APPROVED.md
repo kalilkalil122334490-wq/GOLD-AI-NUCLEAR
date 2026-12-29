@@ -55,3 +55,13 @@ This document records the user's approved additions for the XM/MT5-targeted XAUU
 ## Video reference
 - YouTube: https://youtube.com/watch?v=yDm2NNJE4Pk
 - Status: reference received; content not yet accessible/reviewed. Analyze its transcript or user-provided video before attributing any feature to it.
+
+## P2 — Automatic electronic trading calculator (user-requested)
+24. Add a dedicated Arabic-first "الحاسبة الإلكترونية الذكية" screen and a calculator panel on every trade plan.
+25. Auto-calculate position size from account equity/balance, selected risk percentage or fixed cash risk, entry, stop distance, and verified XM XAUUSD contract/tick specifications.
+26. Calculate monetary risk, estimated P/L at entry/stop/each target, TP1/TP2/TP3, reward-to-risk ratios, spread cost, pip/tick value, and estimated margin when all required broker parameters are available.
+27. Recalculate dynamically when the quote, entry, stop, target, account equity, risk setting, or contract specification changes; show the inputs and formula assumptions used.
+28. Support manual what-if inputs and presets, but clearly distinguish user-entered values from broker-confirmed values.
+29. Never guess XM leverage, contract size, tick size, tick value, margin rules, account currency conversion, or minimum lot/step. If any required specification or account data is missing, show "غير متاح — يلزم التحقق من مواصفات XM" and suppress the affected numeric output rather than fabricate it.
+30. Calculator is informational only. Do not place or modify orders. Require explicit user confirmation before treating a calculated plan as an actionable recommendation.
+31. Add unit tests for long/short P&L, lot sizing, tick-value conversion, rounding to broker lot step, margin estimates, and missing/invalid inputs. Include edge cases for zero/negative stop distance, gaps, stale quotes, and currency conversion.
