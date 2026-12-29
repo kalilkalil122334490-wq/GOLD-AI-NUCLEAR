@@ -7,13 +7,18 @@ final class SampledSignalEngine {
     private static final int REQUIRED_BARS = 35;
 
     static final class Result {
-        final String direction, detail, diagnostics;
+        final String direction, detail, diagnostics, candidateDirection;
         final double confidence, entry, stop, target1, target2;
         Result(String direction, String detail, String diagnostics, double confidence,
                double entry, double stop, double target1, double target2) {
-            this.direction=direction; this.detail=detail; this.diagnostics=diagnostics;
-            this.confidence=confidence; this.entry=entry; this.stop=stop;
-            this.target1=target1; this.target2=target2;
+            this(direction,detail,diagnostics,confidence,entry,stop,target1,target2,
+                 ("BUY".equals(direction)||"SELL".equals(direction))?direction:null);
+        }
+        Result(String direction,String detail,String diagnostics,double confidence,
+               double entry,double stop,double target1,double target2,String candidateDirection) {
+            this.direction=direction;this.detail=detail;this.diagnostics=diagnostics;
+            this.confidence=confidence;this.entry=entry;this.stop=stop;
+            this.target1=target1;this.target2=target2;this.candidateDirection=candidateDirection;
         }
     }
 
@@ -51,8 +56,16 @@ final class SampledSignalEngine {
         if(!council.direction.equals(a.direction>0?"BUY":"SELL"))
             return waitFor("محرك M1/M5/M15 متفق، لكن مجلس المحللين لم يؤكد الاتجاه عبر الأطر السبعة M1/M5/M15/M30/H1/H4/D1؛ لا دخول.",diagnostic+"\n"+councilText);
         TradeWinProbabilityGate.Result probability=TradeWinProbabilityGate.evaluate(historicalWins,historicalLosses);
-        if(!probability.eligible)
-            return waitFor("بوابة نجاح 80%: WAIT. لا توجد بعد عينة مكتملة كافية أو لم يتجاوز الحد الإحصائي الأدنى 80%. النتائج المؤهلة "+probability.samples+"، نسبة الفوز "+probability.winRateText+"، الحد الأدنى لفاصل الثقة 95% "+probability.lowerBoundText+".",diagnostic+"\n"+councilText);
+        if(!probability.eligible) {
+            String candidate=a.direction>0?"BUY":"SELL";
+            double candidateStop=a.direction>0?entry-risk:entry+risk;
+            double candidateTarget=a.direction>0?entry+risk:entry-risk;
+            return waitForCandidate(candidate,
+                "بوابة نجاح 80%: WAIT. نجمع نتائج مرشحة دون عرضها كتوصيات. النتائج المؤهلة "+
+                probability.samples+"، نسبة الفوز "+probability.winRateText+
+                "، الحد الأدنى لفاصل الثقة 95% "+probability.lowerBoundText+".",
+                diagnostic+"\n"+councilText,entry,candidateStop,candidateTarget);
+        }
         String probabilityText="\nاحتمال الفوز التاريخي للاستراتيجية: "+probability.winRateText+
             " • الحد الأدنى لفاصل الثقة 95%: "+probability.lowerBoundText+
             " • العينة: "+probability.samples+" صفقة مكتملة (TP1 قبل SL). هذه إحصاءات تاريخية وليست ضماناً.";
@@ -63,6 +76,10 @@ final class SampledSignalEngine {
 
     private static Result waitFor(String reason,String diagnostics) {
         return new Result("WAIT",reason,diagnostics,0,0,0,0,0);
+    }
+    private static Result waitForCandidate(String candidate,String reason,String diagnostics,
+                                           double entry,double stop,double target) {
+        return new Result("WAIT",reason,diagnostics,0,entry,stop,target,0,candidate);
     }
 
     private static final class Frame {
