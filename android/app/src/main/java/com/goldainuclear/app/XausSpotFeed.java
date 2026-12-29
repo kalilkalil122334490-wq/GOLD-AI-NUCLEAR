@@ -233,6 +233,7 @@ final class XausSpotFeed {
                 hasLoggedLiveTick=true;
                 Log.i("GoldLiveFeed","First validated XAUUSD tick received");
             }
+            Log.i("GoldLiveFeed","Validated XAUUSD SignalR tick timestamp="+ts+" mid="+mid);
             long wall=System.currentTimeMillis();
             if(wall-lastLiveUiPublishAt<1000L) return;
             lastLiveUiPublishAt=wall;
