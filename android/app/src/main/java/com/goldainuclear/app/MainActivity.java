@@ -199,6 +199,12 @@ public class MainActivity extends Activity {
             lastSignalDirection="WAIT";signalExpiresAt=0L;
         }
         String fingerprint=chartFingerprint();
+        // Shadow-track candidate setups while the calibrated 80% gate is still warming up.
+        // They remain WAIT in the UI and are not trading recommendations.
+        if(r.candidateDirection!=null && !hasResolvedFingerprint(fingerprint) &&
+           !fingerprint.equals("INSUFFICIENT")) {
+            recordSignalOutcome(r.candidateDirection,r.entry,r.stop,r.target1,fingerprint);
+        }
         boolean previouslyResolved=hasResolvedFingerprint(fingerprint);
         boolean actionable=!r.direction.equals("WAIT") && !previouslyResolved;
         if(!actionable){
@@ -223,7 +229,7 @@ public class MainActivity extends Activity {
                     .putString("active_stop",Double.toString(r.stop)).putString("active_target1",Double.toString(r.target1))
                     .putString("active_target2",Double.toString(r.target2)).putString("active_details",originalDetails)
                     .putLong("active_issued_at",latestQuoteTime*1000L).putString("last_terminal_status","ACTIVE").apply();
-                recordSignalOutcome(r,fingerprint);
+                recordSignalOutcome(r.direction,r.entry,r.stop,r.target1,fingerprint);
                 saveSignalHistory(r); postSignalNotification(r);
             }
             if(System.currentTimeMillis()>=signalExpiresAt){
@@ -360,18 +366,18 @@ public class MainActivity extends Activity {
             if(item==null)continue;
             String status=item.optString("status");
             if(fingerprint.equals(item.optString("fingerprint")) &&
-                ("SUCCESS".equals(status)||"FAILED".equals(status)||"EXPIRED".equals(status)||"AMBIGUOUS".equals(status)))return true;
+                ("PENDING".equals(status)||"SUCCESS".equals(status)||"FAILED".equals(status)||"EXPIRED".equals(status)||"AMBIGUOUS".equals(status)))return true;
         }
         return false;
     }
-    private void recordSignalOutcome(SampledSignalEngine.Result r,String fingerprint){
+    private void recordSignalOutcome(String direction,double entry,double stop,double target1,String fingerprint){
         if(fingerprint==null||fingerprint.equals("INSUFFICIENT"))return;
         JSONArray journal=loadOutcomeJournal();
         try{
             JSONObject item=new JSONObject();
-            item.put("fingerprint",fingerprint);item.put("direction",r.direction);
+            item.put("fingerprint",fingerprint);item.put("direction",direction);
             item.put("strategy_key",TradeWinProbabilityGate.STRATEGY_KEY);
-            item.put("entry",r.entry);item.put("stop",r.stop);item.put("target1",r.target1);
+            item.put("entry",entry);item.put("stop",stop);item.put("target1",target1);
             item.put("created",System.currentTimeMillis());item.put("created_quote_ts",latestQuoteTime);item.put("status","PENDING");
             journal.put(item);
             JSONArray kept=new JSONArray();
