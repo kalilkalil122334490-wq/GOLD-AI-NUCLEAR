@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
                    .append(" • Wilson 95%: ").append(p.lowerBoundText)
                    .append(" • عينات محسومة: ").append(stats.completedSamples())
                    .append(" • ملتبسة مستبعدة: ").append(stats.ambiguous)
-                   .append(" • بلا تفعيل: ").append(stats.noTrigger).append("\\n");
+                   .append(" • بلا تفعيل: ").append(stats.noTrigger).append("\n");
                 if(!p.eligible)out.append("  غير مؤهل للعرض (يلزم 50 عينة وحد Wilson لا يقل عن 80%).\\n");
                 else out.append("  اجتاز بوابة المعايرة التاريخية لهذا النوع فقط.\\n");
             }catch(Exception error){
