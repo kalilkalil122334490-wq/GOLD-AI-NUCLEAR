@@ -15,6 +15,33 @@ public class PendingOrderShadowSimulatorTest {
         return out;
     }
 
+
+    private List<XausSpotFeed.Candle> scenario(PendingOrderPlan.Type type,boolean loss,boolean ambiguous) {
+        List<XausSpotFeed.Candle> out=new ArrayList<>();
+        for(int i=0;i<15;i++)out.add(bar((i+1)*900,2000,2001,1999,2000));
+        out.add(bar(16*900,2000,2001,1999,2000)); // candidate, ATR uses only earlier bars
+        switch(type) {
+            case BUY_LIMIT:
+                out.add(bar(17*900,1997,1998,1996,1997));
+                out.add(bar(18*900,1997,2000,1996,1999));
+                break;
+            case SELL_LIMIT:
+                out.add(bar(17*900,2003,2004,2002,2003));
+                out.add(bar(18*900,2003,2004,2000,2001));
+                break;
+            case BUY_STOP:
+                out.add(bar(17*900,2000,ambiguous?2006:2004,ambiguous?2000:2002,2003));
+                out.add(bar(18*900,2003,loss?2004:2006,loss?2000:2002,loss?2001:2005));
+                break;
+            case SELL_STOP:
+                out.add(bar(17*900,2000,1998,1996,1997));
+                out.add(bar(18*900,1997,loss?2000:1998,loss?1994:1996,loss?1998:1995));
+                break;
+        }
+        out.add(bar(19*900,2000,2001,1999,2000)); // final candle excluded from outcomes
+        return out;
+    }
+
     @Test public void strategyKeysAreIndependentByTypeTimeframeAndExpiry() {
         java.util.Set<String> keys=new java.util.HashSet<>();
         for(PendingOrderPlan.Type t:PendingOrderPlan.Type.values())
@@ -50,6 +77,55 @@ public class PendingOrderShadowSimulatorTest {
         assertEquals(0,s.losses);
         assertTrue(s.noTrigger>0);
         assertEquals(0,s.completedSamples());
+    }
+
+
+    @Test public void eachPendingTypeCanResolveAHistoricalTp1Win() {
+        for(PendingOrderPlan.Type type:PendingOrderPlan.Type.values()) {
+            PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(
+                scenario(type,false,false),type,"M15",2);
+            assertEquals(type.name(),1,stats.wins);
+            assertEquals(type.name(),0,stats.losses);
+            assertEquals(type.name(),0,stats.ambiguous);
+        }
+    }
+
+    @Test public void stopLossIsCountedAsLossForBuyAndSellStops() {
+        for(PendingOrderPlan.Type type:new PendingOrderPlan.Type[]{
+                PendingOrderPlan.Type.BUY_STOP,PendingOrderPlan.Type.SELL_STOP}) {
+            PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(
+                scenario(type,true,false),type,"M15",2);
+            assertEquals(0,stats.wins);
+            assertEquals(1,stats.losses);
+        }
+    }
+
+    @Test public void sameCandleStopAndTargetIsExcludedAsAmbiguous() {
+        PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(
+            scenario(PendingOrderPlan.Type.BUY_STOP,false,true),
+            PendingOrderPlan.Type.BUY_STOP,"M15",2);
+        assertEquals(0,stats.wins);
+        assertEquals(0,stats.losses);
+        assertEquals(1,stats.ambiguous);
+    }
+
+    @Test public void factoryRequiresSameTypeGateAndBuildsSixOrderedTargets() {
+        for(PendingOrderPlan.Type type:PendingOrderPlan.Type.values()) {
+            PendingOrderShadowSimulator.Stats stats=new PendingOrderShadowSimulator.Stats(
+                type,"M15",1,50,0,0,0);
+            PendingOrderPlan plan=PendingOrderPlanFactory.create(type,stats,2000,2,
+                1000000L,"سبب فني موثق","إبطال عند تجاوز الوقف");
+            assertEquals(type,plan.type);
+            assertEquals(50,plan.completedSamples);
+            assertTrue(plan.passesProbabilityGate());
+            if(PendingOrderPlan.isBuy(type)) {
+                assertTrue(plan.stop<plan.trigger);
+                assertTrue(plan.tp1<plan.tp6);
+            } else {
+                assertTrue(plan.stop>plan.trigger);
+                assertTrue(plan.tp1>plan.tp6);
+            }
+        }
     }
 
     @Test public void allFourTypesHaveSeparateReplayBuckets() {
