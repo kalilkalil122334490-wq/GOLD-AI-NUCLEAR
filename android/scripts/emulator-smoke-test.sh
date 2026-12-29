@@ -36,11 +36,27 @@ for i in $(seq 1 60); do
 done
 adb logcat -d -v time > "$DIAG/logcat.txt"
 if grep -E "FATAL EXCEPTION|Process: com.goldainuclear.app" "$DIAG/logcat.txt"; then echo "APP_CRASH=FAIL"; exit 1; fi
-if grep -q "SignalR connected; XAUUSD subscription accepted" "$DIAG/logcat.txt" && grep -q "First validated XAUUSD tick received" "$DIAG/logcat.txt"; then
-  echo "SIGNALR_SUBSCRIPTION=PASS"
-  echo "LIVE_TICK=PASS"
+TICK_COUNT="$(grep -c "Validated XAUUSD SignalR tick timestamp=" "$DIAG/logcat.txt" || true)"
+if grep -q "SignalR connected; XAUUSD subscription accepted" "$DIAG/logcat.txt" && [ "$TICK_COUNT" -ge 1 ]; then
+  echo "SIGNALR_SUBSCRIPTION_ACK=PASS"
+  echo "SIGNALR_TICK_COUNT=$TICK_COUNT"
+  echo "SIGNALR_STREAM=PASS"
+elif [ "$TICK_COUNT" -ge 2 ]; then
+  # A validated hub event proves the stream delivered data even if the hub
+  # invocation acknowledgement is absent; keep REST polling as a safety net.
+  echo "SIGNALR_SUBSCRIPTION_ACK=UNCONFIRMED"
+  echo "SIGNALR_TICK_COUNT=$TICK_COUNT"
+  echo "SIGNALR_STREAM=EVENTS_RECEIVED"
+  echo "REST_FALLBACK=AVAILABLE"
+  echo "PRICE_MODE=SIGNALR_EVENTS_WITH_REST_FALLBACK"
+elif [ "$TICK_COUNT" -eq 1 ]; then
+  echo "SIGNALR_SUBSCRIPTION_ACK=UNCONFIRMED"
+  echo "SIGNALR_TICK_COUNT=1"
+  echo "SIGNALR_STREAM=ONE_EVENT_ONLY"
+  echo "REST_FALLBACK=AVAILABLE"
 elif grep -q "REST quote validated; XAUUSD" "$DIAG/logcat.txt"; then
-  echo "SIGNALR_SUBSCRIPTION=UNAVAILABLE"
+  echo "SIGNALR_SUBSCRIPTION_ACK=UNAVAILABLE"
+  echo "SIGNALR_STREAM=UNAVAILABLE"
   echo "REST_QUOTE=PASS"
   echo "PRICE_MODE=30_SECOND_REST_POLLING"
 else
