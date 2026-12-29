@@ -150,7 +150,7 @@ public class PendingOrderShadowSimulatorTest {
 
     @Test public void replaySkipsCandidatesAcrossMissingTimeframeBars() {
         List<XausSpotFeed.Candle> bars=scenario(PendingOrderPlan.Type.BUY_STOP,false,false);
-        bars.set(16,bar(17*900+900,2000,2004,2002,2003)); // gap before activation
+        for(int i=16;i<bars.size();i++){ XausSpotFeed.Candle b=bars.get(i); bars.set(i,bar(b.timestamp+900,b.open,b.high,b.low,b.close)); } // gap before activation
         PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(
             bars,PendingOrderPlan.Type.BUY_STOP,"M15",2);
         assertEquals(0,stats.completedSamples());
