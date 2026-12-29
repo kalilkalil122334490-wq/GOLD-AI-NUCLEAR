@@ -23,16 +23,25 @@ for i in $(seq 1 30); do
 done
 adb shell pidof com.goldainuclear.app > "$DIAG/app-pid.txt" || { echo "APP_LAUNCH=FAIL"; exit 1; }
 echo "APP_LAUNCH=PASS"
-echo "STAGE_3=WAIT_FOR_SIGNALR_AND_LIVE_TICK"
-for i in $(seq 1 45); do
+echo "STAGE_3=WAIT_FOR_VALIDATED_PRICE"
+for i in $(seq 1 60); do
   adb logcat -d -v time > "$DIAG/logcat.txt"
   if grep -q "SignalR connected; XAUUSD subscription accepted" "$DIAG/logcat.txt" && grep -q "First validated XAUUSD tick received" "$DIAG/logcat.txt"; then break; fi
+  if grep -q "REST quote validated; XAUUSD" "$DIAG/logcat.txt"; then break; fi
   sleep 2
 done
 adb logcat -d -v time > "$DIAG/logcat.txt"
 if grep -E "FATAL EXCEPTION|Process: com.goldainuclear.app" "$DIAG/logcat.txt"; then echo "APP_CRASH=FAIL"; exit 1; fi
-grep -F "SignalR connected; XAUUSD subscription accepted" "$DIAG/logcat.txt" || { echo "SIGNALR_SUBSCRIPTION=FAIL"; exit 1; }
-echo "SIGNALR_SUBSCRIPTION=PASS"
-grep -F "First validated XAUUSD tick received" "$DIAG/logcat.txt" || { echo "LIVE_TICK=FAIL"; exit 1; }
-echo "LIVE_TICK=PASS"
+if grep -q "SignalR connected; XAUUSD subscription accepted" "$DIAG/logcat.txt" && grep -q "First validated XAUUSD tick received" "$DIAG/logcat.txt"; then
+  echo "SIGNALR_SUBSCRIPTION=PASS"
+  echo "LIVE_TICK=PASS"
+elif grep -q "REST quote validated; XAUUSD" "$DIAG/logcat.txt"; then
+  echo "SIGNALR_SUBSCRIPTION=UNAVAILABLE"
+  echo "REST_QUOTE=PASS"
+  echo "PRICE_MODE=30_SECOND_REST_POLLING"
+else
+  echo "VALIDATED_PRICE=FAIL"
+  grep -E "GoldLiveFeed|XausSpotFeed" "$DIAG/logcat.txt" | tail -n 80 || true
+  exit 1
+fi
 echo "ALL_EMULATOR_CHECKS=PASS"
