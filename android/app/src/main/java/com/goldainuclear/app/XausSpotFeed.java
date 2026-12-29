@@ -230,7 +230,9 @@ final class XausSpotFeed {
             MAIN.post(() -> {
                 if(callback!=null && running) callback.onUpdate(snapshot,null);
             });
-        } catch(Exception ignored) { }
+        } catch(Exception error) {
+            Log.w("GoldLiveFeed","Rejected SignalR tick payload",error);
+        }
     }
 
     private static double jsonNumber(JsonObject obj,String key) {
