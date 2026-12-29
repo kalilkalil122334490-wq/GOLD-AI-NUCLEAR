@@ -486,7 +486,10 @@ public class MainActivity extends Activity {
     private void createNotificationChannel(){
         if(Build.VERSION.SDK_INT>=26){
             NotificationChannel channel=new NotificationChannel(NOTIFICATION_CHANNEL,"تنبيهات توصيات الذهب",NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("إشعارات عند ظهور إشارة BUY أو SELL جديدة في GOLD AI NUCLEAR");
+            channel.setDescription("تنبيهات صوتية ومرئية لإشارات الذهب والأهداف ووقف الخسارة وانتهاء الصلاحية.");
+            channel.enableVibration(true);
+            channel.setVibrationPattern(new long[]{0,350,180,350});
+            channel.enableLights(true);
             NotificationManager manager=getSystemService(NotificationManager.class);
             if(manager!=null) manager.createNotificationChannel(channel);
         }
@@ -501,8 +504,13 @@ public class MainActivity extends Activity {
         builder.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("GOLD AI NUCLEAR • "+r.direction)
             .setContentText("دخول "+fmt(r.entry)+" • وقف "+fmt(r.stop)+" • صلاحية 15 دقيقة")
             .setStyle(new Notification.BigTextStyle().bigText(r.detail+" • دخول "+fmt(r.entry)+" • وقف "+fmt(r.stop)+" • TP1–TP6: "+fmt(r.target1)+" / "+fmt(r.target2)+" / "+fmt(r.target3)+" / "+fmt(r.target4)+" / "+fmt(r.target5)+" / "+fmt(r.target6)))
-            .setContentIntent(pending).setAutoCancel(true);
-        if(Build.VERSION.SDK_INT<26)builder.setPriority(Notification.PRIORITY_HIGH);
+            .setContentIntent(pending).setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setDefaults(Notification.DEFAULT_ALL)
+            .setOnlyAlertOnce(false)
+            .setShowWhen(true);
+        if(Build.VERSION.SDK_INT<26)builder.setPriority(Notification.PRIORITY_MAX);
         manager.notify(2107,builder.build());
     }
     private String chartFingerprint(){
