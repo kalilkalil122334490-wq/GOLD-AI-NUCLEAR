@@ -27,9 +27,16 @@ final class PendingOrderCalibration {
         return new Result(type,wins,losses);
     }
 
+    static Result evaluate(PendingOrderShadowSimulator.Stats stats) {
+        if(stats==null) throw new IllegalArgumentException("shadow stats required");
+        if(!strategyKey(stats.type).equals(stats.strategyId))
+            throw new IllegalArgumentException("strategy calibration identity mismatch");
+        return new Result(stats.type,stats.wins,stats.losses);
+    }
+
     static String strategyKey(PendingOrderPlan.Type type) {
         if(type==null) throw new IllegalArgumentException("pending type is required");
-        return "XAUUSD:PENDING:"+type.name()+":trigger-atr1.5:TP1-R1:15m:v1";
+        return PendingOrderShadowSimulator.strategyKey(type,"M15",1);
     }
 
     private PendingOrderCalibration() {}
