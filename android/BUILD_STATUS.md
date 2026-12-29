@@ -22,3 +22,5 @@ This is an actively developed Android client. A successful CI build does not pro
 
 ## Release gate
 Do not call the app finished or provide an APK as a verified release until the latest Android build, emulator launch smoke test, artifact upload, and physical-device checks are complete. Keep the app in WAIT whenever quote freshness, required short-term candle continuity, or seven-frame council agreement requirements are not met.
+- Automatic XAUUSD trade-calculation engine added in `AutomaticTradeCalculator.java`: validates supplied contract specifications, calculates risk-based lot size rounded down to lot step, stop-loss cash risk, TP1/TP2/TP3 P/L, reward/risk, spread cost and estimated margin. It intentionally returns unavailable when XM contract/tick/margin/account-currency conversion inputs are missing or invalid; it does not guess broker specifications.
+- Calculator engine is currently a source-level component only. It has not yet been connected to a visible calculator screen or signal cards, and no Android build/unit-test/emulator run has yet verified this addition.
