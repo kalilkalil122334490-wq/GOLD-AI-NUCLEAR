@@ -57,6 +57,23 @@ public class PendingOrderPlanTest {
             plan(PendingOrderPlan.Type.SELL_STOP).evaluate(2010,2000));
     }
 
+
+    @Test public void buyStopAndSellStopHaveExplicitPreTriggerInvalidation() {
+        PendingOrderCalibration.Result buyCal=PendingOrderCalibration.evaluate(PendingOrderPlan.Type.BUY_STOP,60,0);
+        PendingOrderPlan buy=new PendingOrderPlan(PendingOrderPlan.Type.BUY_STOP,buyCal,
+            2000,1990,1995,2010,2020,2030,2040,2050,2060,
+            1000,100000,"سبب","إبطال أسفل البنية");
+        assertEquals(PendingOrderPlan.Status.PENDING,buy.evaluate(1996,2000));
+        assertEquals(PendingOrderPlan.Status.CANCELLED,buy.evaluate(1995,2001));
+
+        PendingOrderCalibration.Result sellCal=PendingOrderCalibration.evaluate(PendingOrderPlan.Type.SELL_STOP,60,0);
+        PendingOrderPlan sell=new PendingOrderPlan(PendingOrderPlan.Type.SELL_STOP,sellCal,
+            2000,2010,2005,1990,1980,1970,1960,1950,1940,
+            1000,100000,"سبب","إبطال أعلى البنية");
+        assertEquals(PendingOrderPlan.Status.PENDING,sell.evaluate(2004,2000));
+        assertEquals(PendingOrderPlan.Status.CANCELLED,sell.evaluate(2005,2001));
+    }
+
     @Test public void sellLimitInvalidatesIfPricePassesStopBeforeFill() {
         assertEquals(PendingOrderPlan.Status.CANCELLED,
             plan(PendingOrderPlan.Type.SELL_LIMIT).evaluate(2011,2000));
