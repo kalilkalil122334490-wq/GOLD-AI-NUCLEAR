@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
     private CandlestickChartView chart;
     private TextView priceView, feedStatus, signalView, signalDetails, analystView;
     private TextView homeSignalView, homeSignalDetails, homeSignalExpiry;
-    private TextView tradeRefreshStatus, signalExpiryView, historyView, newsView;
+    private TextView tradeRefreshStatus, signalExpiryView, historyView, newsView, pendingCalibrationView;
     private GoldNewsFeed.Snapshot latestNews;
     private final Runnable newsRefreshTask = new Runnable() { @Override public void run() { GoldNewsFeed.fetch(snapshot -> { latestNews=snapshot; if(newsView!=null) newsView.setText(snapshot.text); }); uiHandler.postDelayed(this, 15L*60L*1000L); } };
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
@@ -131,11 +131,35 @@ public class MainActivity extends Activity {
         if(homeSignalDetails!=null && signalDetails!=null)homeSignalDetails.setText(signalDetails.getText());
         if(homeSignalExpiry!=null && signalExpiryView!=null)homeSignalExpiry.setText(signalExpiryView.getText());
     }
+    /** Replays only historical M15 OHLC; these are calibration samples, never broker orders. */
+    private void updatePendingShadowCalibration(java.util.List<XausSpotFeed.Candle> candles){
+        if(pendingCalibrationView==null)return;
+        StringBuilder out=new StringBuilder("إعادة تشغيل تاريخية مستقلة • M15 • صلاحية شمعة واحدة (15 دقيقة)\n");
+        for(PendingOrderPlan.Type type:PendingOrderPlan.Type.values()){
+            try{
+                PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(candles,type,"M15",1);
+                TradeWinProbabilityGate.Result p=stats.probability();
+                out.append(type.name()).append(": ")
+                   .append(stats.wins).append(" نجاح / ").append(stats.losses).append(" خسارة")
+                   .append(" • Wilson 95%: ").append(p.lowerBoundText)
+                   .append(" • عينات محسومة: ").append(stats.completedSamples())
+                   .append(" • ملتبسة مستبعدة: ").append(stats.ambiguous)
+                   .append(" • بلا تفعيل: ").append(stats.noTrigger).append("\\n");
+                if(!p.eligible)out.append("  غير مؤهل للعرض (يلزم 50 عينة وحد Wilson لا يقل عن 80%).\\n");
+                else out.append("  اجتاز بوابة المعايرة التاريخية لهذا النوع فقط.\\n");
+            }catch(Exception error){
+                out.append(type.name()).append(": بيانات OHLC غير صالحة؛ لا عينات.\\n");
+            }
+        }
+        pendingCalibrationView.setText(out.toString());
+    }
+
     private void updateSignal(){
         if(feed==null||signalView==null)return;
         java.util.List<XausSpotFeed.Candle> m1=feed.getCandles("M1");
         java.util.List<XausSpotFeed.Candle> m5=feed.getCandles("M5");
         java.util.List<XausSpotFeed.Candle> m15=feed.getCandles("M15");
+        updatePendingShadowCalibration(m15);
         java.util.List<XausSpotFeed.Candle> m30=feed.getCandles("M30");
         java.util.List<XausSpotFeed.Candle> h1=feed.getCandles("H1");
         java.util.List<XausSpotFeed.Candle> h4=feed.getCandles("H4");
@@ -534,6 +558,8 @@ public class MainActivity extends Activity {
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
         section(signalsScreen,"خطط الأوامر المعلقة • معايرة مستقلة","الأنواع الأربعة: BUY LIMIT وSELL LIMIT وBUY STOP وSELL STOP. لكل نوع سجل نتائج مستقل ولا تُنقل إليه نتائج الصفقات المباشرة أو الأنواع الأخرى. لن تظهر خطة قبل 50 نتيجة مكتملة متجانسة على الأقل واجتياز الحد الأدنى لفاصل Wilson عند 80%، مع سعر تفعيل ووقف وTP1–TP6 وسبب الدخول والإبطال والصلاحية. نموذج التحقق الحسابي اختُبر، لكن سجل نتائج هذه الأنواع وواجهة إنشاء/متابعة الخطط لم يكتمل ربطهما بعد؛ لذلك لا توجد حالياً خطة معلقة معتمدة ولا تنفيذ أوامر على XM.");
+        pendingCalibrationView=text("بانتظار شموع M15 مكتملة لإعادة التشغيل التاريخية…",12,false);
+        signalsScreen.addView(pendingCalibrationView);
         newsView=text("جارٍ جلب عناوين الأخبار الاقتصادية المجانية…",13,false);
         section(signalsScreen,"تأكيد الأخبار الاقتصادية","عناوين RSS من Kitco وFederal Reserve وBLS. تحليل الميل بالكلمات مفتاحي وتقريبي، وليس قراءة خبرية عميقة أو توصية مستقلة.");
         signalsScreen.addView(newsView);
