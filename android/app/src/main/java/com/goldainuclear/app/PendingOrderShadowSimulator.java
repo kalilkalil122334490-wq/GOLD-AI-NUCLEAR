@@ -150,10 +150,11 @@ final class PendingOrderShadowSimulator {
         long previous=Long.MIN_VALUE;
         for(int i=0;i<bars.size();i++) {
             XausSpotFeed.Candle b=bars.get(i);
+            if(b==null) throw new IllegalArgumentException("شمعة OHLC مفقودة");
             // The feed may append one still-forming candle at the tail; it is
             // validated structurally but never used as a candidate or outcome.
             boolean finalFormingBar=i==bars.size()-1 && !b.fullOhlc;
-            if(b==null || (!b.fullOhlc&&!finalFormingBar) || !finite(b.open)||!finite(b.high)||!finite(b.low)
+            if( (!b.fullOhlc&&!finalFormingBar) || !finite(b.open)||!finite(b.high)||!finite(b.low)
                     ||!finite(b.close)||b.open<=0||b.low<=0||b.high<b.low
                     ||b.high<Math.max(b.open,b.close)||b.low>Math.min(b.open,b.close)
                     ||b.timestamp<=previous)
