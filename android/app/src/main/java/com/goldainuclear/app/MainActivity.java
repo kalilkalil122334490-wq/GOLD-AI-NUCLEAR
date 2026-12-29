@@ -395,7 +395,7 @@ public class MainActivity extends Activity {
                 uiHandler.removeCallbacks(countdownTask); uiHandler.post(countdownTask);
             }
         }
-        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمجلس خوارزمي يضم 10 مجالات تحليل و100 إعداد تصويتي مشتق من قواعد فنية واضحة، ويفحص حتى 400 شمعة عبر M1/M5/M15/M30/H1/H4/D1. هذه ليست 100 خدمة ذكاء اصطناعي مستقلة؛ ويشترط توافق الأطر والمجالات قبل التوصية. Biquote مصدر استرشادي وليس حساب XM.");
+        if(analystView!=null) analystView.setText(r.diagnostics+"\n"+r.detail+"\nمجلس خوارزمي يضم 10 مجالات تحليل و100 إعداد تصويتي مشتق من قواعد فنية واضحة، ويفحص حتى 400 شمعة عبر M1/M5/M15/M30/H1/H4/D1. هذه ليست 100 خدمة ذكاء اصطناعي مستقلة؛ ويستخدم توافق الأطر والمجالات كقرائن إضافية ولا يشترط تطابقها جميعاً. Biquote مصدر استرشادي وليس حساب XM.");
         if(historyView!=null) historyView.setText(loadSignalHistory());
         syncHomeSignal();
     }
