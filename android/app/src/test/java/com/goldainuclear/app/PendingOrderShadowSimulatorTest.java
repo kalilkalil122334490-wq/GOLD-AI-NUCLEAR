@@ -147,6 +147,15 @@ public class PendingOrderShadowSimulatorTest {
         } catch(IllegalArgumentException expected) { }
     }
 
+
+    @Test public void replaySkipsCandidatesAcrossMissingTimeframeBars() {
+        List<XausSpotFeed.Candle> bars=scenario(PendingOrderPlan.Type.BUY_STOP,false,false);
+        bars.set(16,bar(17*900+900,2000,2004,2002,2003)); // gap before activation
+        PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(
+            bars,PendingOrderPlan.Type.BUY_STOP,"M15",2);
+        assertEquals(0,stats.completedSamples());
+    }
+
     @Test public void allFourTypesHaveSeparateReplayBuckets() {
         List<XausSpotFeed.Candle> bars=flatHistory(40);
         for(PendingOrderPlan.Type t:PendingOrderPlan.Type.values()) {
