@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     implementation 'androidx.work:work-runtime:2.10.1'
     implementation 'com.microsoft.signalr:signalr:8.0.34'
     implementation 'com.google.code.gson:gson:2.8.9'
