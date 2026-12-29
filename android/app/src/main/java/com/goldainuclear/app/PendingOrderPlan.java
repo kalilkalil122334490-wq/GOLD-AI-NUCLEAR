@@ -75,7 +75,7 @@ public final class PendingOrderPlan {
             case SELL_STOP: reached=marketPrice <= trigger; break;
             default: reached=false;
         }
-        if (reached && passesProbabilityGate()) status=Status.ACTIVATED;
+        if (reached) status=passesProbabilityGate()?Status.ACTIVATED:Status.CANCELLED;
         return status;
     }
 
