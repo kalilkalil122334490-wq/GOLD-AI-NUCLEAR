@@ -36,7 +36,7 @@ import java.util.concurrent.Future;
  * Free Biquote XAUUSD feed. Uses one provider for both the displayed quote and
  * OHLC candles, avoiding the price mismatch caused by combining unrelated feeds.
  * Biquote's published API is public/no-key; it is an indicative MT5-derived feed,
- * not a JustMarkets account connection or executable broker quote.
+ * not an XM/MT5 account connection or executable broker quote.
  */
 final class XausSpotFeed {
     static final long POLL_MS = 30_000L;
