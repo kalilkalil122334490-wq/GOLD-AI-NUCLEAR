@@ -5,6 +5,14 @@ final class PendingOrderPlanFactory {
     static PendingOrderPlan create(PendingOrderPlan.Type type,
             PendingOrderShadowSimulator.Stats stats,double currentPrice,double atr,
             long nowMillis,String entryReason,String invalidationReason) {
+        return create(type,stats,currentPrice,currentPrice,atr,nowMillis,entryReason,invalidationReason);
+    }
+
+    /** Anchors BUY scenarios to Ask and SELL scenarios to Bid; mid remains display-only. */
+    static PendingOrderPlan create(PendingOrderPlan.Type type,
+            PendingOrderShadowSimulator.Stats stats,double bid,double ask,double atr,
+            long nowMillis,String entryReason,String invalidationReason) {
+        double currentPrice=type!=null&&PendingOrderPlan.isBuy(type)?ask:bid;
         if(type==null||stats==null||stats.type!=type
                 ||!PendingOrderShadowSimulator.strategyKey(type,"M15",1).equals(stats.strategyId))
             throw new IllegalArgumentException("معايرة M15 مستقلة مطابقة مطلوبة");
