@@ -354,7 +354,7 @@ public class MainActivity extends Activity {
                 signalView.setTextColor("BUY".equals(lastSignalDirection)?0xFF35C477:0xFFFF6666);
                 if(signalDetails!=null){
                     double fixedEntry=savedSignalDouble("active_entry",Double.NaN);
-                    double signedMove=latestPrice-fixedEntry;
+                    double signedMove="BUY".equals(lastSignalDirection)?latestPrice-fixedEntry:fixedEntry-latestPrice;
                     String priceState=Double.isFinite(fixedEntry)
                         ? "\nالسعر الحالي: "+fmt(latestPrice)+" • "+("BUY".equals(lastSignalDirection)?"التغير عن الدخول: ":"التغير عن الدخول: ")+fmt(signedMove)
                         : "";
