@@ -6,7 +6,7 @@ package com.goldainuclear.app;
  */
 public final class PendingOrderPlan {
     public enum Type { BUY_LIMIT, SELL_LIMIT, BUY_STOP, SELL_STOP }
-    public enum Status { PENDING, ACTIVATED, CANCELLED, EXPIRED }
+    public enum Status { PENDING, ACTIVATED, COMPLETED, CANCELLED, EXPIRED }
 
     public final Type type;
     public final String strategyId;
