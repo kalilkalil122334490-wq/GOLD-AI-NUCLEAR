@@ -10,8 +10,8 @@ import java.util.List;
  * completed short-term frames. M1 is an execution-timing input, not a mandatory
  * veto over an otherwise aligned M5/M15 setup. Long frames and the analyst
  * council remain contextual evidence rather than an all-seven-frame lock.
- * Historical calibration is reported transparently but cannot deadlock the
- * first signals by requiring 50 outcomes before any signal can be issued.
+ * A technical candidate is never actionable until the same-strategy outcome
+ * journal has at least 50 resolved samples and its 95% Wilson lower bound is >=80%.
  */
 final class SampledSignalEngine {
     private static final int REQUIRED_BARS = 35;
