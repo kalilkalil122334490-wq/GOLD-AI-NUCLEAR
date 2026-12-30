@@ -131,6 +131,23 @@ public class MainActivity extends Activity {
         if(homeSignalDetails!=null && signalDetails!=null)homeSignalDetails.setText(signalDetails.getText());
         if(homeSignalExpiry!=null && signalExpiryView!=null)homeSignalExpiry.setText(signalExpiryView.getText());
     }
+    private static String pendingTypeArabic(PendingOrderPlan.Type type){
+        switch(type){
+            case BUY_LIMIT:return "شراء محدد (BUY LIMIT)";
+            case SELL_LIMIT:return "بيع محدد (SELL LIMIT)";
+            case BUY_STOP:return "شراء إيقاف (BUY STOP)";
+            case SELL_STOP:return "بيع إيقاف (SELL STOP)";
+            default:return type.name();
+        }
+    }
+    private static String pendingStatusArabic(String status){
+        if(PendingOrderPlan.Status.PENDING.name().equals(status))return "معلّق بانتظار التفعيل";
+        if(PendingOrderPlan.Status.ACTIVATED.name().equals(status))return "مُفعّل • متابعة الصفقة";
+        if(PendingOrderPlan.Status.COMPLETED.name().equals(status))return "مكتمل";
+        if(PendingOrderPlan.Status.CANCELLED.name().equals(status))return "ملغى";
+        if(PendingOrderPlan.Status.EXPIRED.name().equals(status))return "انتهت صلاحية الدخول";
+        return status;
+    }
     /** Historical M15 calibration and local informational pending-plan lifecycle. */
     private void updatePendingShadowCalibration(java.util.List<XausSpotFeed.Candle> candles){
         if(pendingCalibrationView==null)return;
@@ -228,7 +245,7 @@ public class MainActivity extends Activity {
                         }
                     }
                 }
-                out.append(key).append(": ").append(stats.wins).append(" نجاح / ")
+                out.append(pendingTypeArabic(type)).append(": ").append(stats.wins).append(" نجاح / ")
                    .append(stats.losses).append(" خسارة • Wilson 95%: ").append(probability.lowerBoundText)
                    .append(" • عينات محسومة: ").append(stats.completedSamples())
                    .append(" • ملتبسة مستبعدة: ").append(historical.ambiguous)
@@ -236,7 +253,7 @@ public class MainActivity extends Activity {
                 if(plan!=null){
                     String status=prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name());
                     String outcome=prefs.getString(prefix+"outcome","OPEN");
-                    out.append("  الحالة: ").append(status).append(" • نتيجة التفعيل: ").append(outcome)
+                    out.append("  الحالة: ").append(pendingStatusArabic(status)).append(" • نتيجة التفعيل: ").append(outcome)
                        .append(" • سعر التفعيل: ").append(fmt(plan.trigger))
                        .append(" • SL: ").append(fmt(plan.stop))
                        .append(" • الأهداف المحققة: ").append(prefs.getInt(prefix+"highestTarget",0)).append("/6")
