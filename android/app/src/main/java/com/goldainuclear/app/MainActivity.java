@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
     };
     private String selectedTimeframe="M15";
     private double latestPrice=Double.NaN;
+    private double latestBid=Double.NaN, latestAsk=Double.NaN, latestSpread=Double.NaN;
     private long latestQuoteTime=0;
     private boolean hasLiveQuote=false;
     private long lastSignalEvaluationWallMs=0L;
@@ -333,7 +334,7 @@ public class MainActivity extends Activity {
         evaluateSignalOutcomes();
         int[] completedOutcomes=completedTradeOutcomes();
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(
-            m1,m5,m15,m30,h1,h4,d1,latestPrice,latestQuoteTime,
+            m1,m5,m15,m30,h1,h4,d1,latestBid,latestAsk,latestSpread,latestPrice,latestQuoteTime,
             completedOutcomes[0],completedOutcomes[1]);
         updateSmartCalculator(r);
         if(!hasLiveQuote){
@@ -872,7 +873,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},2107);
         feed.start(selectedTimeframe,(snapshot,error)->{
             if(snapshot==null || !snapshot.quoteFresh){
-                hasLiveQuote=false;
+                hasLiveQuote=false;latestBid=Double.NaN;latestAsk=Double.NaN;latestSpread=Double.NaN;
                 String why=snapshot!=null && snapshot.quoteError!=null?snapshot.quoteError:error;
                 String candleState=snapshot!=null?snapshot.candleStatus:"لم تصل بيانات الشموع بعد";
                 feedStatus.setText("لا يوجد سعر حي مؤكد: "+(why==null?"تعذر الاتصال":why)
@@ -882,7 +883,8 @@ public class MainActivity extends Activity {
                 refreshChartFromStore();
                 updateSignal();return;
             }
-            latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
+            latestPrice=snapshot.price;latestBid=snapshot.bid;latestAsk=snapshot.ask;
+            latestSpread=snapshot.spread;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
             feedStatus.setText("مصدر Biquote الاسترشادي (ليس XM) • السبريد: "+fmt(snapshot.spread)+" • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()
                 +" • "+snapshot.candleStatus+" • "+marketSession(latestQuoteTime)
