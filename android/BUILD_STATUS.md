@@ -7,7 +7,7 @@ This is an actively developed Android client. A successful CI build does not pro
 - One Biquote XAUUSD indicative MT5-derived feed supplies both the displayed header quote and native candlestick chart data. This is not a direct XM account feed or executable broker quote.
 - M1, M5, M15, M30, H1, H4, and D1 OHLC are requested concurrently and cached. The provider response count is used as returned; no artificial candle count is shown.
 - Native candlestick chart with zoom controls, support/resistance, swing trendlines, Fibonacci retracement, and basic candle-pattern labels.
-- Conservative signal engine requires a fresh quote and 35 completed consecutive candles on M1, M5, and M15.
+- Conservative signal engine requires a fresh quote and 35 completed consecutive candles on M1, M5, and M15; at least two valid short frames must agree. A technical candidate remains WAIT until at least 50 comparable completed outcomes exist and the 95% Wilson lower bound is at least 80%; candidate outcomes are shadow-tracked locally while calibration warms up.
 - The 100-member specialist council now reviews all seven timeframes (M1 through D1), with up to 400 completed candles per timeframe. BUY/SELL requires 65/100 votes, at least 7/10 specialist domains, and agreement from all seven timeframe vote groups. These are deterministic rule-based reviewers, not 100 independent AI models or human analysts.
 - BUY/SELL levels, 15-minute expiry countdown, Turkey local timestamps, Android notification channel and runtime notification permission request.
 - Persistent signal history and outcome journal; signal state is protected from casual reversal and tracks invalidation/expiry.
