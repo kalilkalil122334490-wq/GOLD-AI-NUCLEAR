@@ -67,6 +67,7 @@ final class SampledSignalEngine {
     /** Uses executable-side quote fields for informational entry estimates: BUY at ask, SELL at bid. */
     static Result consensus(List<XausSpotFeed.Candle> m1,
                             List<XausSpotFeed.Candle> m5,
+                            List<XausSpotFeed.Candle> m15,
                             List<XausSpotFeed.Candle> m30,
                             List<XausSpotFeed.Candle> h1,
                             List<XausSpotFeed.Candle> h4,
