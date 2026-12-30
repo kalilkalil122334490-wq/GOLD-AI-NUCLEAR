@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
                             .remove(prefix+"outcome").remove(prefix+"trigger").remove(prefix+"stop").remove(prefix+"invalidation")
                             .remove(prefix+"tp1").remove(prefix+"tp2").remove(prefix+"tp3")
                             .remove(prefix+"tp4").remove(prefix+"tp5").remove(prefix+"tp6")
-                            .remove(prefix+"sourceBar").apply();
+                            .remove(prefix+"sourceBar").remove(prefix+"highestTarget").apply();
                         issued=0L;
                     }
                 }
@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
                         .putLong(prefix+"sourceBar",lastClosedBar)
                         .putInt(prefix+"wins",stats.wins).putInt(prefix+"losses",stats.losses)
                         .putString(prefix+"status",PendingOrderPlan.Status.PENDING.name())
-                        .putString(prefix+"outcome","OPEN")
+                        .putString(prefix+"outcome","OPEN").putInt(prefix+"highestTarget",0)
                         .putFloat(prefix+"trigger",(float)plan.trigger).putFloat(prefix+"stop",(float)plan.stop)
                         .putFloat(prefix+"invalidation",(float)plan.invalidationPrice)
                         .putFloat(prefix+"tp1",(float)plan.tp1).putFloat(prefix+"tp2",(float)plan.tp2)
