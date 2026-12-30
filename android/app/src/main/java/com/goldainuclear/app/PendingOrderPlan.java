@@ -73,21 +73,27 @@ public final class PendingOrderPlan {
 
     /** Updates only local scenario state; it never executes or modifies broker orders. */
     public synchronized Status evaluate(double marketPrice,long nowMillis) {
+        return evaluate(marketPrice,marketPrice,nowMillis);
+    }
+
+    /** Evaluate pending fills on the executable side and invalidation on the exit side. */
+    public synchronized Status evaluate(double bid,double ask,long nowMillis) {
         if(status!=Status.PENDING)return status;
         if(nowMillis>=expiresAtMillis)return status=Status.EXPIRED;
-        if(!finite(marketPrice)||marketPrice<=0)return status;
-        // LIMIT invalidation can occur before fill; STOP orders begin on the far
-        // side of their future SL, so that SL is dormant until activation.
-        if(type==Type.BUY_LIMIT && marketPrice<=stop)return status=Status.CANCELLED;
-        if(type==Type.SELL_LIMIT && marketPrice>=stop)return status=Status.CANCELLED;
-        if(type==Type.BUY_STOP && finite(invalidationPrice) && marketPrice<=invalidationPrice)return status=Status.CANCELLED;
-        if(type==Type.SELL_STOP && finite(invalidationPrice) && marketPrice>=invalidationPrice)return status=Status.CANCELLED;
+        if(!finite(bid)||!finite(ask)||bid<=0||ask<bid)return status;
+        double buyExit=bid, sellExit=ask;
+        double buyEntry=ask, sellEntry=bid;
+        // A pending scenario can be invalidated before fill; no broker order is sent.
+        if(type==Type.BUY_LIMIT && buyExit<=stop)return status=Status.CANCELLED;
+        if(type==Type.SELL_LIMIT && sellExit>=stop)return status=Status.CANCELLED;
+        if(type==Type.BUY_STOP && finite(invalidationPrice) && buyExit<=invalidationPrice)return status=Status.CANCELLED;
+        if(type==Type.SELL_STOP && finite(invalidationPrice) && sellExit>=invalidationPrice)return status=Status.CANCELLED;
         boolean reached;
         switch(type) {
-            case BUY_LIMIT: reached=marketPrice<=trigger;break;
-            case SELL_LIMIT: reached=marketPrice>=trigger;break;
-            case BUY_STOP: reached=marketPrice>=trigger;break;
-            case SELL_STOP: reached=marketPrice<=trigger;break;
+            case BUY_LIMIT: reached=buyEntry<=trigger;break;
+            case SELL_LIMIT: reached=sellEntry>=trigger;break;
+            case BUY_STOP: reached=buyEntry>=trigger;break;
+            case SELL_STOP: reached=sellEntry<=trigger;break;
             default: reached=false;
         }
         if(reached)status=passesProbabilityGate()?Status.ACTIVATED:Status.CANCELLED;
