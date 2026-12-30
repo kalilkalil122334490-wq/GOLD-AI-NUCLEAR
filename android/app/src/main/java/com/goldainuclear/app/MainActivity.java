@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
                 PendingOrderPlan plan=null;
                 if(issued==0L && probability.eligible && hasLiveQuote && Double.isFinite(atr) && atr>0){
                     plan=PendingOrderPlanFactory.create(type,stats,candles,latestBid,latestAsk,atr,System.currentTimeMillis(),
-                        "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة؛ ATR لضبط هامش الوقف فقط",
+                        "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة مع فلتر سحب السيولة والاختراق الكاذب؛ ATR للوقف فقط",
                         "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
                     prefs.edit().putLong(prefix+"issued",plan.issuedAtMillis)
                         .putLong(prefix+"expires",plan.expiresAtMillis)
