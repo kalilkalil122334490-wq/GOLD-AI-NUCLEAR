@@ -21,16 +21,36 @@ public class SampledSignalEngineTest {
         return bars;
     }
 
-    @Test public void twoAlignedShortFramesCanIssueSignalWithoutFiftyHistoricalOutcomes() {
+    @Test public void alignedTechnicalCandidateWaitsUntilEightyPercentIsHistoricallyProven() {
         long now=System.currentTimeMillis()/1000L;
         SampledSignalEngine.Result result=SampledSignalEngine.consensus(
             null,candles(300,true),candles(900,true),null,null,null,null,
             3504.0,now,0,0);
-        assertEquals("BUY",result.direction);
+        assertEquals("WAIT",result.direction);
+        assertEquals("BUY",result.candidateDirection);
         assertTrue(result.stop>0);
         assertTrue(result.target1>result.entry);
         assertTrue(result.target6>result.target5);
-        assertTrue(result.detail.contains("لا تمنع الإشارة الفنية"));
+        assertTrue(result.detail.contains("50 نتيجة"));
+    }
+
+    @Test public void calibratedEightyPercentLowerBoundAllowsAlignedSignal() {
+        long now=System.currentTimeMillis()/1000L;
+        SampledSignalEngine.Result result=SampledSignalEngine.consensus(
+            null,candles(300,true),candles(900,true),null,null,null,null,
+            3504.0,now,50,0);
+        assertEquals("BUY",result.direction);
+        assertTrue(result.detail.contains("اجتازت المعايرة التاريخية"));
+        assertTrue(result.target6>result.target5);
+    }
+
+    @Test public void observedRateBelowConservativeEightyPercentBoundRemainsWait() {
+        long now=System.currentTimeMillis()/1000L;
+        SampledSignalEngine.Result result=SampledSignalEngine.consensus(
+            null,candles(300,true),candles(900,true),null,null,null,null,
+            3504.0,now,45,5);
+        assertEquals("WAIT",result.direction);
+        assertEquals("BUY",result.candidateDirection);
     }
 
     @Test public void conflictingReadyShortFramesRemainWait() {
