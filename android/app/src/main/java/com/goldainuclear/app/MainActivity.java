@@ -300,7 +300,7 @@ public class MainActivity extends Activity {
         }
         String side="BUY".equals(direction)?"شراء BUY":"بيع SELL";
         StringBuilder out=new StringBuilder("المحلل الذكي: ").append(side)
-            .append(" • قوة توافق المؤشرات ").append(Math.round(r.confidence*100)).append("/100")
+            .append(" • قوة توافق فني فقط ").append(Math.round(r.confidence*100)).append("/100")
             .append("\nالسعر المرجعي الحي: ").append(fmt(latestPrice))
             .append("\nالدخول المحسوب: ").append(fmt(entry))
             .append("\nوقف الخسارة ATR: ").append(fmt(stop));
@@ -423,7 +423,7 @@ public class MainActivity extends Activity {
                 signalDetails.setText("انتهت صلاحية إشارة "+r.direction+"؛ لا تستخدم مستوياتها كصفقة حالية. ننتظر إشارة جديدة.");
                 if(signalExpiryView!=null) signalExpiryView.setText("انتهت صلاحية التوصية بعد 15 دقيقة");
             } else {
-                signalView.setText((r.direction.equals("BUY")?"شراء":"بيع")+" • توافق المؤشرات "+Math.round(r.confidence*100)+"/100");
+                signalView.setText((r.direction.equals("BUY")?"شراء":"بيع")+" • توافق فني "+Math.round(r.confidence*100)+"/100");
                 signalView.setTextColor(r.direction.equals("BUY")?0xFF16803C:0xFFCF3030);
                 signalDetails.setText(r.detail+newsWarning(r.direction)+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                     +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
@@ -705,7 +705,7 @@ public class MainActivity extends Activity {
         LinearLayout app=new LinearLayout(this);app.setOrientation(LinearLayout.VERTICAL);
         app.setBackgroundColor(0xFF0B1422);app.setPadding(dp(10),dp(6),dp(10),dp(8));
         app.addView(text("GOLD AI NUCLEAR",23,true));
-        app.addView(text("تحليل الذهب الفوري XAUUSD • مصدر مجاني Biquote (بيانات MT5)",14,true));
+        app.addView(text("تحليل الذهب الفوري XAUUSD • Biquote استرشادي وليس اتصال XM/MT5",14,true));
         LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
         Button chartTab=new Button(this);chartTab.setText("الشارت");chartTab.setAllCaps(false);
         Button signalsTab=new Button(this);signalsTab.setText("شاشة التوصيات");signalsTab.setAllCaps(false);
@@ -867,7 +867,7 @@ public class MainActivity extends Activity {
             }
             latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
-            feedStatus.setText("مصدر Biquote • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()
+            feedStatus.setText("مصدر Biquote الاسترشادي (ليس XM) • السبريد: "+fmt(snapshot.spread)+" • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()
                 +" • "+snapshot.candleStatus+" • "+marketSession(latestQuoteTime)
                 +" • آخر تحديث: "+localTime(latestQuoteTime)+" • REST احتياطي؛ حالة البث تظهر أعلاه");
             refreshChartFromStore();
