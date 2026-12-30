@@ -226,7 +226,7 @@ public class MainActivity extends Activity {
                             prefs.getFloat(prefix+"tp3",Float.NaN),prefs.getFloat(prefix+"tp4",Float.NaN),
                             prefs.getFloat(prefix+"tp5",Float.NaN),prefs.getFloat(prefix+"tp6",Float.NaN),
                             issued,prefs.getLong(prefix+"expires",0L),
-                            "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة؛ ATR لضبط هامش الوقف فقط",
+                            "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة مع فلتر سحب السيولة والاختراق الكاذب؛ ATR للوقف فقط",
                             "إلغاء عند كسر مستوى الإبطال قبل التفعيل أو انتهاء صلاحية الدخول");
                         PendingOrderPlan.Status status=PendingOrderPlan.Status.valueOf(
                             prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name()));
