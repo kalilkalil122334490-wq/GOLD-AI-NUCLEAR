@@ -829,14 +829,14 @@ public class MainActivity extends Activity {
                     calcBuy.isChecked(),eq,risk,entry,stop,t1,t2,t3,t4,t5,t6,spread,Double.NaN,null);
                 AutomaticTradeCalculator.Result result=AutomaticTradeCalculator.calculate(input);
                 calcResult.setText(result.available
-                    ? "المخاطرة: "+fmt(result.stopLossCash)+" • العقد: "+result.lots
+                    ? "مخاطرة الوقف: "+fmt(result.stopLossCash)+" • المخاطرة مع السبريد: "+fmt(result.totalRiskCash)+" • العقد: "+result.lots
                       +"\\nTP1: "+fmt(result.target1Profit)+" | TP2: "+fmt(result.target2Profit)
                       +" | TP3: "+fmt(result.target3Profit)+" | TP4: "+fmt(result.target4Profit)
                       +" | TP5: "+fmt(result.target5Profit)+" | TP6: "+fmt(result.target6Profit)
                       +"\\nR:R "+String.format(Locale.US,"%.2f / %.2f / %.2f / %.2f / %.2f / %.2f",result.rewardRisk1,result.rewardRisk2,result.rewardRisk3,result.rewardRisk4,result.rewardRisk5,result.rewardRisk6)
                       +"\\nالسبريد: "+fmt(result.spreadCost)+" • الهامش التقديري: "+fmt(result.estimatedMargin)
                     : "الحساب غير مكتمل: "+result.reason
-                      +"\\nتم التحقق من المدخلات، لكن لا يمكن حساب حجم العقد أو الأرباح النقدية دون مواصفات XM المؤكدة وقيمة التحويل لعملة الحساب.");
+                      +"\\nلم يتم ربط مواصفات عقد XAUUSD من XM وقيمة التحويل المؤكدة بعد. لا نستخدم قيماً افتراضية حتى لا نعطي حجم عقد أو مخاطرة مضللة.");
             } catch(Exception ex) { calcResult.setText("تحقق من إدخال جميع الأرقام بصيغة صحيحة."); }
         });
         calculatorScreen.addView(calcButton,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(52)));
