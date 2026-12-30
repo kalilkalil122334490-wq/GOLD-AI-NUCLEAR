@@ -44,7 +44,7 @@ final class PendingOrderShadowSimulator {
     static String strategyKey(PendingOrderPlan.Type type,String timeframe,int expiryBars) {
         if(type==null || !validTimeframe(timeframe) || expiryBars<1)
             throw new IllegalArgumentException("نوع الأمر والإطار ومدة الصلاحية مطلوبة");
-        return "XAUUSD:PENDING:"+type.name()+":"+timeframe+":STRUCTURE40:PIVOT2:BUF0.15:SL0.50:ATR14:TP1-R1:EXP"+expiryBars+":v2";
+        return "XAUUSD:PENDING:"+type.name()+":"+timeframe+":STRUCTURE40:PIVOT2:SWEEP0.10:BUF0.15:SL0.50:ATR14:TP1-R1:EXP"+expiryBars+":v3";
     }
 
     static Stats replay(List<XausSpotFeed.Candle> candles, PendingOrderPlan.Type type,
