@@ -67,4 +67,13 @@ fi
 echo "SIGNALR_DIAGNOSTICS_BEGIN"
 grep -E "GoldLiveFeed|XausSpotFeed" "$DIAG/logcat.txt" | tail -n 120 || true
 echo "SIGNALR_DIAGNOSTICS_END"
+echo "STAGE_4=CAPTURE_SCREEN_AND_UI_HIERARCHY"
+adb exec-out screencap -p > "$DIAG/emulator-screen.png"
+test -s "$DIAG/emulator-screen.png"
+adb shell uiautomator dump /sdcard/window.xml >/dev/null
+adb pull /sdcard/window.xml "$DIAG/window.xml" >/dev/null
+test -s "$DIAG/window.xml"
+grep -q "com.goldainuclear.app" "$DIAG/window.xml" || { echo "UI_HIERARCHY_APP=FAIL"; exit 1; }
+echo "SCREENSHOT_CAPTURE=PASS"
+echo "UI_HIERARCHY_CAPTURE=PASS"
 echo "ALL_EMULATOR_CHECKS=PASS"
