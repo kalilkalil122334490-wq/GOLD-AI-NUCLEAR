@@ -352,8 +352,16 @@ public class MainActivity extends Activity {
                 String side="BUY".equals(lastSignalDirection)?"شراء":"بيع";
                 signalView.setText("توصية قائمة • "+side+" (ثابتة حتى الإبطال أو الانتهاء)");
                 signalView.setTextColor("BUY".equals(lastSignalDirection)?0xFF35C477:0xFFFF6666);
-                if(signalDetails!=null)signalDetails.setText(signalPrefs.getString("active_details","تم تثبيت التوصية الأصلية ومستوياتها.")
-                    +"\nالحالة: ما زالت قائمة؛ لن تتغير مستويات الدخول والوقف والأهداف بسبب تذبذب تصويت المحللين.");
+                if(signalDetails!=null){
+                    double fixedEntry=savedSignalDouble("active_entry",Double.NaN);
+                    double signedMove=latestPrice-fixedEntry;
+                    String priceState=Double.isFinite(fixedEntry)
+                        ? "\\nالسعر الحالي: "+fmt(latestPrice)+" • "+("BUY".equals(lastSignalDirection)?"التغير عن الدخول: ":"التغير عن الدخول: ")+fmt(signedMove)
+                        : "";
+                    signalDetails.setText(signalPrefs.getString("active_details","تم تثبيت التوصية الأصلية ومستوياتها.")
+                        +"\\nالحالة: توصية مباشرة نشطة وليست أمراً معلقاً؛ لم يُرسل أي أمر إلى XM/MT5."
+                        +priceState+"\\nتظل مستوياتها الأصلية ثابتة حتى تحقق الوقف أو أحد الأهداف أو انتهاء الصلاحية.");
+                }
                 if(signalExpiryView!=null){uiHandler.removeCallbacks(countdownTask);uiHandler.post(countdownTask);}
                 if(analystView!=null)analystView.setText(r.diagnostics+"\nالتوصية القائمة محمية من الإلغاء بسبب اختلاف قراءة لاحقة.");
                 if(historyView!=null)historyView.setText(loadSignalHistory());
