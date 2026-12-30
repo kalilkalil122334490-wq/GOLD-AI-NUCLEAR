@@ -6,6 +6,7 @@ import java.util.List;
  * Causal market-structure levels for informational pending scenarios.
  * Only candles at or before endIndex are visible; pivots require two confirming
  * bars on each side, so no candle after endIndex can influence a setup.
+ * Sweep detection is an OHLC wick-and-reclaim proxy, not order-book depth data.
  */
 final class PendingMarketStructure {
     static final int LOOKBACK_BARS = 40;
