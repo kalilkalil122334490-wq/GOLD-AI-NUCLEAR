@@ -44,6 +44,24 @@ public class PendingPlanOutcomeTrackerTest {
         assertEquals(2,r.highestTarget); assertEquals(1,r.winIncrement);
     }
 
+    @Test public void rejectsTargetsOnWrongSideOrOutOfOrder() {
+        try {
+            PendingPlanOutcomeTracker.evaluate(true,100,99,new double[]{101,102,104,103,105,106},0,"OPEN");
+            fail("out-of-order targets must be rejected");
+        } catch (IllegalArgumentException expected) { }
+        try {
+            PendingPlanOutcomeTracker.evaluate(false,100,101,new double[]{99,98,97,96,95,96},0,"OPEN");
+            fail("sell targets must descend");
+        } catch (IllegalArgumentException expected) { }
+    }
+
+    @Test public void rejectsNonPositiveMarketPrices() {
+        try {
+            PendingPlanOutcomeTracker.evaluate(true,0,99,BUY,0,"OPEN");
+            fail("non-positive price must be rejected");
+        } catch (IllegalArgumentException expected) { }
+    }
+
     @Test public void completedOutcomeDoesNotCountTwice() {
         PendingPlanOutcomeTracker.Result r=PendingPlanOutcomeTracker.evaluate(true,98,STOP,BUY,0,"STOP_LOSS_HIT");
         assertFalse(r.changed); assertEquals(0,r.lossIncrement);
