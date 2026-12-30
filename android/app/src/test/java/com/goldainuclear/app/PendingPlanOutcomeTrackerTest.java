@@ -3,6 +3,7 @@ package com.goldainuclear.app;
 import static org.junit.Assert.*;
 import org.junit.Test;
 
+/** Regression coverage for the activated-plan stop/target lifecycle. */
 public class PendingPlanOutcomeTrackerTest {
     private static final double[] BUY={101,102,103,104,105,106};
     private static final double STOP=99;
