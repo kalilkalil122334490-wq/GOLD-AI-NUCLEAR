@@ -17,7 +17,7 @@ final class PendingPlanOutcomeTracker {
         if(!finite(price)||price<=0||!finite(stop)||stop<=0||targets==null||targets.length!=6
                 ||highestTarget<0||highestTarget>6||outcome==null)
             throw new IllegalArgumentException("invalid pending outcome state");
-        double previous=buy?stop:stop;
+        double previous=stop;
         for(double target:targets) {
             if(!finite(target)||target<=0
                     ||(buy?target<=previous:target>=previous))
