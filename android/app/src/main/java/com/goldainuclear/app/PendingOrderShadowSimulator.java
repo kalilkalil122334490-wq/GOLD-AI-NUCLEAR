@@ -6,14 +6,13 @@ import java.util.List;
 
 /**
  * Historical, non-executing replay for pending-order calibration.
- * Uses completed OHLC candles only. ATR for a candidate is calculated exclusively
- * from candles preceding that candidate; future candles are used only for outcome.
- * Results are segregated by order type, timeframe and expiry horizon.
+ * Uses completed OHLC candles only. The shared causal market-structure helper
+ * derives swing/support/resistance levels and rejects reclaimed liquidity sweeps
+ * using only candles through the candidate bar. ATR is limited to buffers and risk.
+ * Future candles are used only for outcome resolution; live and replay setup logic match.
  */
 final class PendingOrderShadowSimulator {
     static final int ATR_PERIOD = 14;
-    static final double TRIGGER_ATR = 1.5;
-    static final double STOP_ATR = 1.0;
 
     enum Outcome { WIN, LOSS, AMBIGUOUS, NO_TRIGGER, INSUFFICIENT }
 
