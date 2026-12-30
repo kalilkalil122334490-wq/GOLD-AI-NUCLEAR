@@ -129,6 +129,30 @@ public class PendingOrderShadowSimulatorTest {
     }
 
 
+    @Test public void legacyMidPriceFactoryPathIsDisabled() {
+        PendingOrderShadowSimulator.Stats stats=new PendingOrderShadowSimulator.Stats(
+            PendingOrderPlan.Type.BUY_LIMIT,"M15",1,50,0,0,0);
+        try {
+            PendingOrderPlanFactory.create(PendingOrderPlan.Type.BUY_LIMIT,stats,
+                2000,2,1000000L,"سبب","إبطال");
+            fail("mid-price-only factory must not create a pending plan");
+        } catch(IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Bid/Ask"));
+        }
+    }
+
+    @Test public void factoryRejectsMissingMarketStructureEvenWithQualifiedStatistics() {
+        PendingOrderShadowSimulator.Stats stats=new PendingOrderShadowSimulator.Stats(
+            PendingOrderPlan.Type.BUY_LIMIT,"M15",1,50,0,0,0);
+        try {
+            PendingOrderPlanFactory.create(PendingOrderPlan.Type.BUY_LIMIT,stats,
+                flatHistory(40),1998.5,1998.6,2,1000000L,"سبب","إبطال");
+            fail("missing support below quote must not produce a plan");
+        } catch(IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("لا يوجد دعم"));
+        }
+    }
+
     @Test public void finalFormingCandleIsAllowedButNeverUsedForOutcome() {
         List<XausSpotFeed.Candle> bars=scenario(PendingOrderPlan.Type.BUY_STOP,false,false);
         bars.set(bars.size()-1,new XausSpotFeed.Candle(19*900,2000,2002,1998,2001,1,false));
