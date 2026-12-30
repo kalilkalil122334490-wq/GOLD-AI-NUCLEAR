@@ -73,6 +73,28 @@ public class PendingMarketStructureTest {
             PendingOrderPlan.Type.BUY_LIMIT,1999,1));
     }
 
+    @Test public void bullishLiquiditySweepSupportsBuyLimitAndBlocksSellStop() {
+        List<XausSpotFeed.Candle> bars=range();
+        bars.set(19,bar(19,2000.0,1997.5));
+        PendingMarketStructure.Setup buy=PendingMarketStructure.find(
+            bars,19,PendingOrderPlan.Type.BUY_LIMIT,1998.75,1.0);
+        assertNotNull(buy);
+        assertTrue(buy.bullishLiquiditySweep);
+        assertNull(PendingMarketStructure.find(
+            bars,19,PendingOrderPlan.Type.SELL_STOP,1998.75,1.0));
+    }
+
+    @Test public void bearishLiquiditySweepSupportsSellLimitAndBlocksBuyStop() {
+        List<XausSpotFeed.Candle> bars=range();
+        bars.set(19,bar(19,2002.5,2000.0));
+        PendingMarketStructure.Setup sell=PendingMarketStructure.find(
+            bars,19,PendingOrderPlan.Type.SELL_LIMIT,2001.25,1.0);
+        assertNotNull(sell);
+        assertTrue(sell.bearishLiquiditySweep);
+        assertNull(PendingMarketStructure.find(
+            bars,19,PendingOrderPlan.Type.BUY_STOP,2001.25,1.0));
+    }
+
     @Test public void limitAndStopEntriesAreOnCorrectSidesOfMarket() {
         List<XausSpotFeed.Candle> bars=range();
         PendingMarketStructure.Setup buyLimit=PendingMarketStructure.find(
