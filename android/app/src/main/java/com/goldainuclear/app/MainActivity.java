@@ -359,8 +359,8 @@ public class MainActivity extends Activity {
                         ? "\\nالسعر الحالي: "+fmt(latestPrice)+" • "+("BUY".equals(lastSignalDirection)?"التغير عن الدخول: ":"التغير عن الدخول: ")+fmt(signedMove)
                         : "";
                     signalDetails.setText(signalPrefs.getString("active_details","تم تثبيت التوصية الأصلية ومستوياتها.")
-                        +"\\nالحالة: توصية مباشرة نشطة وليست أمراً معلقاً؛ لم يُرسل أي أمر إلى XM/MT5."
-                        +priceState+"\\nتظل مستوياتها الأصلية ثابتة حتى تحقق الوقف أو أحد الأهداف أو انتهاء الصلاحية.");
+                        +"\nالحالة: توصية مباشرة نشطة وليست أمراً معلقاً؛ لم يُرسل أي أمر إلى XM/MT5."
+                        +priceState+"\nتظل مستوياتها الأصلية ثابتة حتى تحقق الوقف أو أحد الأهداف أو انتهاء الصلاحية.");
                 }
                 if(signalExpiryView!=null){uiHandler.removeCallbacks(countdownTask);uiHandler.post(countdownTask);}
                 if(analystView!=null)analystView.setText(r.diagnostics+"\nالتوصية القائمة محمية من الإلغاء بسبب اختلاف قراءة لاحقة.");
