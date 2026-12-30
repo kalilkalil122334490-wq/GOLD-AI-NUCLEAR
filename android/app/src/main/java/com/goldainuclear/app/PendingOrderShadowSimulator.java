@@ -65,7 +65,7 @@ final class PendingOrderShadowSimulator {
             if(!base.fullOhlc || !isContiguous(bars,i-ATR_PERIOD-1,Math.min(bars.size()-2,i+expiryBars),frameSeconds)) continue;
             double atr=atrBefore(bars,i);
             if(!finite(atr)||atr<=0) continue;
-            Candidate c=buildCandidate(bars,i-1,base.close,atr,type);
+            Candidate c=buildCandidate(bars,i,base.close,atr,type);
             if(c==null) continue;
             Outcome outcome=evaluateCandidate(bars,i,c,type,expiryBars);
             switch(outcome) {
