@@ -83,6 +83,14 @@ public class PendingOrderPlanTest {
         assertEquals(PendingOrderPlan.Status.EXPIRED,plan(PendingOrderPlan.Type.SELL_STOP).evaluate(2005,100000));
     }
 
+    @Test public void activatedPlanRemainsActiveAfterPendingEntryExpiry() {
+        PendingOrderPlan p=plan(PendingOrderPlan.Type.BUY_STOP);
+        assertEquals(PendingOrderPlan.Status.ACTIVATED,p.evaluate(2001,2000));
+        // Expiry limits how long an unfilled entry can wait, not the lifetime
+        // of a position that has already activated.
+        assertEquals(PendingOrderPlan.Status.ACTIVATED,p.evaluate(2005,200000));
+    }
+
     @Test(expected=IllegalArgumentException.class)
     public void rejectsMisorderedBuyTargets() {
         new PendingOrderPlan(PendingOrderPlan.Type.BUY_LIMIT,
