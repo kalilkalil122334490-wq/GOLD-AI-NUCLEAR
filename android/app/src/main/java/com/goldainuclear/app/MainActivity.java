@@ -186,7 +186,7 @@ public class MainActivity extends Activity {
                 }
                 PendingOrderPlan plan=null;
                 if(issued==0L && probability.eligible && hasLiveQuote && Double.isFinite(atr) && atr>0){
-                    plan=PendingOrderPlanFactory.create(type,stats,latestPrice,atr,System.currentTimeMillis(),
+                    plan=PendingOrderPlanFactory.create(type,stats,latestBid,latestAsk,atr,System.currentTimeMillis(),
                         "مستوى تفعيل محسوب من ATR(14) وسجل M15 التاريخي لهذا النوع",
                         "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
                     prefs.edit().putLong(prefix+"issued",plan.issuedAtMillis)
@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
                         PendingOrderPlan.Status status=PendingOrderPlan.Status.valueOf(
                             prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name()));
                         if(status==PendingOrderPlan.Status.PENDING && hasLiveQuote){
-                            status=plan.evaluate(latestPrice,System.currentTimeMillis());
+                            status=plan.evaluate(latestBid,latestAsk,System.currentTimeMillis());
                             prefs.edit().putString(prefix+"status",status.name()).apply();
                         }
                         if(status==PendingOrderPlan.Status.ACTIVATED && hasLiveQuote){
@@ -224,7 +224,7 @@ public class MainActivity extends Activity {
                             String outcome=prefs.getString(prefix+"outcome","OPEN");
                             int highestTarget=prefs.getInt(prefix+"highestTarget",0);
                             PendingPlanOutcomeTracker.Result transition=PendingPlanOutcomeTracker.evaluate(
-                                buy,latestPrice,plan.stop,
+                                buy,buy?latestBid:latestAsk,plan.stop,
                                 new double[]{plan.tp1,plan.tp2,plan.tp3,plan.tp4,plan.tp5,plan.tp6},
                                 highestTarget,outcome);
                             if(transition.changed){
