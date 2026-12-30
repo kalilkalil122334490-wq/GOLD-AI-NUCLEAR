@@ -60,14 +60,29 @@ final class SampledSignalEngine {
                             List<XausSpotFeed.Candle> h4,
                             List<XausSpotFeed.Candle> d1,
                             double livePrice, long quoteTime, int historicalWins, int historicalLosses) {
+        return consensus(m1,m5,m15,m30,h1,h4,d1,livePrice,livePrice,0.0,livePrice,
+            quoteTime,historicalWins,historicalLosses);
+    }
+
+    /** Uses executable-side quote fields for informational entry estimates: BUY at ask, SELL at bid. */
+    static Result consensus(List<XausSpotFeed.Candle> m1,
+                            List<XausSpotFeed.Candle> m5,
+                            List<XausSpotFeed.Candle> m30,
+                            List<XausSpotFeed.Candle> h1,
+                            List<XausSpotFeed.Candle> h4,
+                            List<XausSpotFeed.Candle> d1,
+                            double liveBid,double liveAsk,double liveSpread,double livePrice,
+                            long quoteTime,int historicalWins,int historicalLosses) {
         long now=System.currentTimeMillis()/1000L;
         Frame a=frame(m1,60,now), b=frame(m5,300,now), c=frame(m15,900,now);
         String diagnostic="شموع OHLC مكتملة متتالية: M1 "+a.validBars+"/35 • M5 "+b.validBars+
             "/35 • M15 "+c.validBars+"/35";
         if (quoteTime<=0 || now-quoteTime>120 || quoteTime>now)
             return waitFor("سعر Biquote غير حديث أو توقيته غير صالح؛ أوقفنا التوصية.",diagnostic);
-        if(!finite(livePrice)||livePrice<=0)
-            return waitFor("السعر الحي غير صالح؛ لا يمكن حساب مستويات الدخول.",diagnostic);
+        if(!finite(livePrice)||livePrice<=0||!finite(liveBid)||liveBid<=0
+                ||!finite(liveAsk)||liveAsk<liveBid||!finite(liveSpread)||liveSpread<0
+                ||Math.abs((liveAsk-liveBid)-liveSpread)>Math.max(0.00001,livePrice*0.000001))
+            return waitFor("سعر Bid/Ask أو السبريد غير صالح أو غير متطابق؛ لا يمكن تقدير دخول مباشر موثوق.",diagnostic);
 
         int ready=0, up=0, down=0;
         double scoreSum=0, atrSum=0;
@@ -101,7 +116,8 @@ final class SampledSignalEngine {
               " • الحد السفلي Wilson عند 95% "+probability.lowerBoundText+".";
         String context="\nمجلس التحليل الإضافي: "+council.summary()+
             "\nيُستخدم توافق الأطر الأطول لرفع/خفض الثقة، وليس لإلغاء فرصة قصيرة صالحة وحده.";
-        double entry=livePrice;
+        // A BUY is opened on Ask; a SELL is opened on Bid. Mid is display-only.
+        double entry="BUY".equals(side)?liveAsk:liveBid;
         double atrBase=c.ready?c.atr:(b.ready?b.atr:a.atr);
         double risk=Math.max(atrBase*1.5,entry*0.0008);
         if(!finite(risk)||risk<=0)
