@@ -149,6 +149,9 @@ public class MainActivity extends Activity {
         if(PendingOrderPlan.Status.EXPIRED.name().equals(status))return "انتهت صلاحية الدخول";
         return status;
     }
+    private boolean statsKeyMatches(String saved,String current){
+        return saved!=null && saved.equals(current);
+    }
     /** Historical M15 calibration and local informational pending-plan lifecycle. */
     private void updatePendingShadowCalibration(java.util.List<XausSpotFeed.Candle> candles){
         if(pendingCalibrationView==null)return;
@@ -159,6 +162,17 @@ public class MainActivity extends Activity {
             String key=type.name(),prefix=key+"_";
             try{
                 PendingOrderShadowSimulator.Stats historical=PendingOrderShadowSimulator.replay(candles,type,"M15",1);
+                String savedStrategy=prefs.getString(prefix+"calibrationStrategy","");
+                if(!statsKeyMatches(savedStrategy,historical.strategyId)){
+                    prefs.edit().remove(prefix+"issued").remove(prefix+"expires")
+                        .remove(prefix+"wins").remove(prefix+"losses").remove(prefix+"status")
+                        .remove(prefix+"outcome").remove(prefix+"trigger").remove(prefix+"stop")
+                        .remove(prefix+"invalidation").remove(prefix+"tp1").remove(prefix+"tp2")
+                        .remove(prefix+"tp3").remove(prefix+"tp4").remove(prefix+"tp5").remove(prefix+"tp6")
+                        .remove(prefix+"sourceBar").remove(prefix+"highestTarget")
+                        .putInt(prefix+"liveWins",0).putInt(prefix+"liveLosses",0)
+                        .putString(prefix+"calibrationStrategy",historical.strategyId).apply();
+                }
                 int liveWins=prefs.getInt(prefix+"liveWins",0),liveLosses=prefs.getInt(prefix+"liveLosses",0);
                 PendingOrderShadowSimulator.Stats stats=new PendingOrderShadowSimulator.Stats(type,"M15",1,
                     historical.wins+liveWins,historical.losses+liveLosses,
@@ -186,12 +200,13 @@ public class MainActivity extends Activity {
                 }
                 PendingOrderPlan plan=null;
                 if(issued==0L && probability.eligible && hasLiveQuote && Double.isFinite(atr) && atr>0){
-                    plan=PendingOrderPlanFactory.create(type,stats,latestBid,latestAsk,atr,System.currentTimeMillis(),
-                        "مستوى تفعيل محسوب من ATR(14) وسجل M15 التاريخي لهذا النوع",
+                    plan=PendingOrderPlanFactory.create(type,stats,candles,latestBid,latestAsk,atr,System.currentTimeMillis(),
+                        "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة؛ ATR لضبط هامش الوقف فقط",
                         "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
                     prefs.edit().putLong(prefix+"issued",plan.issuedAtMillis)
                         .putLong(prefix+"expires",plan.expiresAtMillis)
                         .putLong(prefix+"sourceBar",lastClosedBar)
+                        .putString(prefix+"calibrationStrategy",stats.strategyId)
                         .putInt(prefix+"wins",stats.wins).putInt(prefix+"losses",stats.losses)
                         .putString(prefix+"status",PendingOrderPlan.Status.PENDING.name())
                         .putString(prefix+"outcome","OPEN").putInt(prefix+"highestTarget",0)
@@ -211,8 +226,8 @@ public class MainActivity extends Activity {
                             prefs.getFloat(prefix+"tp3",Float.NaN),prefs.getFloat(prefix+"tp4",Float.NaN),
                             prefs.getFloat(prefix+"tp5",Float.NaN),prefs.getFloat(prefix+"tp6",Float.NaN),
                             issued,prefs.getLong(prefix+"expires",0L),
-                            "مستوى تفعيل محسوب من ATR(14) وسجل M15 التاريخي لهذا النوع",
-                            "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
+                            "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة؛ ATR لضبط هامش الوقف فقط",
+                            "إلغاء عند كسر مستوى الإبطال قبل التفعيل أو انتهاء صلاحية الدخول");
                         PendingOrderPlan.Status status=PendingOrderPlan.Status.valueOf(
                             prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name()));
                         if(status==PendingOrderPlan.Status.PENDING && hasLiveQuote){
