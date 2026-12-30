@@ -14,11 +14,16 @@ final class PendingPlanOutcomeTracker {
     }
     static Result evaluate(boolean buy,double price,double stop,double[] targets,
                            int highestTarget,String outcome) {
-        if(!finite(price)||!finite(stop)||targets==null||targets.length!=6
+        if(!finite(price)||price<=0||!finite(stop)||stop<=0||targets==null||targets.length!=6
                 ||highestTarget<0||highestTarget>6||outcome==null)
             throw new IllegalArgumentException("invalid pending outcome state");
-        for(double target:targets) if(!finite(target))
-            throw new IllegalArgumentException("invalid target");
+        double previous=buy?stop:stop;
+        for(double target:targets) {
+            if(!finite(target)||target<=0
+                    ||(buy?target<=previous:target>=previous))
+                throw new IllegalArgumentException("targets must be positive and ordered beyond stop");
+            previous=target;
+        }
         if(highestTarget==6 || "STOP_LOSS_HIT".equals(outcome)||outcome.endsWith("_THEN_STOP")
                 ||"TP6_HIT".equals(outcome)) return unchanged(highestTarget,outcome);
         boolean stopped=buy?price<=stop:price>=stop;
