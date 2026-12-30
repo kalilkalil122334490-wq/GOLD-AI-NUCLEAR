@@ -205,43 +205,25 @@ public class MainActivity extends Activity {
                             boolean buy=PendingOrderPlan.isBuy(type);
                             String outcome=prefs.getString(prefix+"outcome","OPEN");
                             int highestTarget=prefs.getInt(prefix+"highestTarget",0);
-                            boolean stopped=buy?latestPrice<=plan.stop:latestPrice>=plan.stop;
-                            if(stopped){
-                                android.content.SharedPreferences.Editor closed=prefs.edit()
-                                    .putString(prefix+"status",PendingOrderPlan.Status.COMPLETED.name());
-                                if(highestTarget==0 && "OPEN".equals(outcome)){
-                                    // A stop before TP1 is one completed loss.
-                                    closed.putString(prefix+"outcome","STOP_LOSS_HIT")
-                                        .putInt(prefix+"liveLosses",liveLosses+1);
-                                    liveLosses++;
-                                } else if(highestTarget>0){
-                                    // TP1+ remains a calibrated win; later stop only closes
-                                    // the remaining position and must not erase that sample.
-                                    closed.putString(prefix+"outcome","TP"+highestTarget+"_THEN_STOP");
+                            PendingPlanOutcomeTracker.Result transition=PendingPlanOutcomeTracker.evaluate(
+                                buy,latestPrice,plan.stop,
+                                new double[]{plan.tp1,plan.tp2,plan.tp3,plan.tp4,plan.tp5,plan.tp6},
+                                highestTarget,outcome);
+                            if(transition.changed){
+                                android.content.SharedPreferences.Editor update=prefs.edit()
+                                    .putInt(prefix+"highestTarget",transition.highestTarget)
+                                    .putString(prefix+"outcome",transition.outcome);
+                                if(transition.completed)
+                                    update.putString(prefix+"status",PendingOrderPlan.Status.COMPLETED.name());
+                                if(transition.lossIncrement>0){
+                                    liveLosses+=transition.lossIncrement;
+                                    update.putInt(prefix+"liveLosses",liveLosses);
                                 }
-                                closed.apply();
-                            } else if(!"STOP_LOSS_HIT".equals(outcome)
-                                    && !outcome.endsWith("_THEN_STOP")){
-                                double[] targets={plan.tp1,plan.tp2,plan.tp3,plan.tp4,plan.tp5,plan.tp6};
-                                int reached=highestTarget;
-                                for(int targetIndex=0;targetIndex<targets.length;targetIndex++){
-                                    boolean hit=buy?latestPrice>=targets[targetIndex]:latestPrice<=targets[targetIndex];
-                                    if(hit)reached=targetIndex+1;
+                                if(transition.winIncrement>0){
+                                    liveWins+=transition.winIncrement;
+                                    update.putInt(prefix+"liveWins",liveWins);
                                 }
-                                if(reached>highestTarget){
-                                    android.content.SharedPreferences.Editor progress=prefs.edit()
-                                        .putInt(prefix+"highestTarget",reached);
-                                    if(highestTarget==0 && reached>=1){
-                                        progress.putString(prefix+"outcome","TP1_HIT")
-                                            .putInt(prefix+"liveWins",liveWins+1);
-                                        liveWins++;
-                                    }
-                                    if(reached>=6){
-                                        progress.putString(prefix+"outcome","TP6_HIT")
-                                            .putString(prefix+"status",PendingOrderPlan.Status.COMPLETED.name());
-                                    }
-                                    progress.apply();
-                                }
+                                update.apply();
                             }
                         }
                     }
