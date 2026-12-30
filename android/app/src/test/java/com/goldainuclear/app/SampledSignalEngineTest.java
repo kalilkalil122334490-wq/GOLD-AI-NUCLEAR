@@ -5,7 +5,8 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.List;
 
-public class SampledSignalEngineTest {\n    // Test-only adapter: production call sites must supply real Bid/Ask/spread.
+public class SampledSignalEngineTest {
+    // Test-only adapter: production call sites must supply real Bid/Ask/spread.
     private SampledSignalEngine.Result consensusWithSyntheticTestQuote(
             List<XausSpotFeed.Candle> m1,List<XausSpotFeed.Candle> m5,
             List<XausSpotFeed.Candle> m15,List<XausSpotFeed.Candle> m30,
