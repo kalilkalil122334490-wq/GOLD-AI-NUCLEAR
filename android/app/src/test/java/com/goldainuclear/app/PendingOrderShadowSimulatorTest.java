@@ -30,11 +30,11 @@ public class PendingOrderShadowSimulatorTest {
                 out.add(bar(17*900+1,2000.5,2000.8,1999.0,1999.5));
                 break;
             case BUY_STOP:
-                out.add(bar(16*900+1,2001.5,ambiguous?2004.0:2002.0,ambiguous?1999.0:2000.0,2001.5));
+                out.add(bar(16*900+1,2001.5,ambiguous?2004.0:2002.0,ambiguous?1999.0:2000.9,2001.5));
                 out.add(bar(17*900+1,loss?2000.0:2001.5,loss?2002.0:2004.0,loss?1999.0:2000.0,loss?2000.0:2003.5));
                 break;
             case SELL_STOP:
-                out.add(bar(16*900+1,1998.5,2000.0,1998.0,1998.5));
+                out.add(bar(16*900+1,1998.5,1999.1,1998.0,1998.5));
                 out.add(bar(17*900+1,loss?1999.0:1998.5,loss?2001.0:2000.0,loss?1997.0:1995.0,loss?1999.0:1996.0));
                 break;
         }
