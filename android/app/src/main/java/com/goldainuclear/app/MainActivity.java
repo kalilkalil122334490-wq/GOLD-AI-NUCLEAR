@@ -356,7 +356,7 @@ public class MainActivity extends Activity {
                     double fixedEntry=savedSignalDouble("active_entry",Double.NaN);
                     double signedMove=latestPrice-fixedEntry;
                     String priceState=Double.isFinite(fixedEntry)
-                        ? "\\nالسعر الحالي: "+fmt(latestPrice)+" • "+("BUY".equals(lastSignalDirection)?"التغير عن الدخول: ":"التغير عن الدخول: ")+fmt(signedMove)
+                        ? "\nالسعر الحالي: "+fmt(latestPrice)+" • "+("BUY".equals(lastSignalDirection)?"التغير عن الدخول: ":"التغير عن الدخول: ")+fmt(signedMove)
                         : "";
                     signalDetails.setText(signalPrefs.getString("active_details","تم تثبيت التوصية الأصلية ومستوياتها.")
                         +"\nالحالة: توصية مباشرة نشطة وليست أمراً معلقاً؛ لم يُرسل أي أمر إلى XM/MT5."
