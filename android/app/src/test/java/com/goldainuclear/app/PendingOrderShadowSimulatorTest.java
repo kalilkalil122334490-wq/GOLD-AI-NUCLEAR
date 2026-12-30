@@ -18,27 +18,27 @@ public class PendingOrderShadowSimulatorTest {
 
     private List<XausSpotFeed.Candle> scenario(PendingOrderPlan.Type type,boolean loss,boolean ambiguous) {
         List<XausSpotFeed.Candle> out=new ArrayList<>();
-        for(int i=0;i<15;i++)out.add(bar(i*900+1,2001,1999,2000));
-        out.add(bar(15*900+1,2001,1999,2000)); // candidate; levels use only preceding bars
+        for(int i=0;i<15;i++)out.add(bar(i*900+1,2000,2001,1999,2000));
+        out.add(bar(15*900+1,2000,2001,1999,2000)); // candidate; levels use only preceding bars
         switch(type) {
             case BUY_LIMIT:
-                out.add(bar(16*900+1,1999.5,1999.0,1999.2));
-                out.add(bar(17*900+1,2001.0,1999.2,2000.5));
+                out.add(bar(16*900+1,1999.2,1999.5,1999.0,1999.2));
+                out.add(bar(17*900+1,1999.5,2001.0,1999.2,2000.5));
                 break;
             case SELL_LIMIT:
-                out.add(bar(16*900+1,2001.0,2000.5,2000.8));
-                out.add(bar(17*900+1,2000.8,1999.0,1999.5));
+                out.add(bar(16*900+1,2000.8,2001.0,2000.5,2000.8));
+                out.add(bar(17*900+1,2000.5,2000.8,1999.0,1999.5));
                 break;
             case BUY_STOP:
-                out.add(bar(16*900+1,ambiguous?2004.0:2002.0,ambiguous?1999.0:2000.0,2001.5));
-                out.add(bar(17*900+1,loss?2002.0:2004.0,loss?1999.0:2000.0,loss?2000.0:2003.5));
+                out.add(bar(16*900+1,2001.5,ambiguous?2004.0:2002.0,ambiguous?1999.0:2000.0,2001.5));
+                out.add(bar(17*900+1,loss?2000.0:2001.5,loss?2002.0:2004.0,loss?1999.0:2000.0,loss?2000.0:2003.5));
                 break;
             case SELL_STOP:
-                out.add(bar(16*900+1,2000.0,1998.0,1998.5));
-                out.add(bar(17*900+1,loss?2001.0:2000.0,loss?1997.0:1995.0,loss?1999.0:1996.0));
+                out.add(bar(16*900+1,1998.5,2000.0,1998.0,1998.5));
+                out.add(bar(17*900+1,loss?1999.0:1998.5,loss?2001.0:2000.0,loss?1997.0:1995.0,loss?1999.0:1996.0));
                 break;
         }
-        out.add(bar(18*900+1,2001,1999,2000)); // final candle excluded from outcomes
+        out.add(bar(18*900+1,2000,2001,1999,2000)); // final candle excluded from outcomes
         return out;
     }
 
