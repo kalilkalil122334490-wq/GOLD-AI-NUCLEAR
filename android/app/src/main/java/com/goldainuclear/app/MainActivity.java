@@ -364,15 +364,16 @@ public class MainActivity extends Activity {
         long nowMillis=System.currentTimeMillis();
         if (("BUY".equals(lastSignalDirection) || "SELL".equals(lastSignalDirection)) && signalExpiresAt>nowMillis) {
             double fixedStop=savedSignalDouble("active_stop",Double.NaN);
-            boolean invalidated=("BUY".equals(lastSignalDirection) && hasLiveQuote && latestPrice<=fixedStop)
-                || ("SELL".equals(lastSignalDirection) && hasLiveQuote && latestPrice>=fixedStop);
+            // A BUY position exits on Bid; a SELL position exits on Ask.
+            boolean invalidated=("BUY".equals(lastSignalDirection) && hasLiveQuote && latestBid<=fixedStop)
+                || ("SELL".equals(lastSignalDirection) && hasLiveQuote && latestAsk>=fixedStop);
             if (!invalidated) {
                 String side="BUY".equals(lastSignalDirection)?"شراء":"بيع";
                 signalView.setText("توصية قائمة • "+side+" (ثابتة حتى الإبطال أو الانتهاء)");
                 signalView.setTextColor("BUY".equals(lastSignalDirection)?0xFF35C477:0xFFFF6666);
                 if(signalDetails!=null){
                     double fixedEntry=savedSignalDouble("active_entry",Double.NaN);
-                    double signedMove="BUY".equals(lastSignalDirection)?latestPrice-fixedEntry:fixedEntry-latestPrice;
+                    double signedMove="BUY".equals(lastSignalDirection)?latestBid-fixedEntry:fixedEntry-latestAsk;
                     String priceState=Double.isFinite(fixedEntry)
                         ? "\nالسعر الحالي: "+fmt(latestPrice)+" • "+("BUY".equals(lastSignalDirection)?"التغير عن الدخول: ":"التغير عن الدخول: ")+fmt(signedMove)
                         : "";
