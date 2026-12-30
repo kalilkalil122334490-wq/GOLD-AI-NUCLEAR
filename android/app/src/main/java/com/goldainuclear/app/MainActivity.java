@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
                     String oldOutcome=prefs.getString(prefix+"outcome","OPEN");
                     boolean terminal=PendingOrderPlan.Status.CANCELLED.name().equals(oldStatus)
                         ||PendingOrderPlan.Status.EXPIRED.name().equals(oldStatus)
-                        ||"STOP_LOSS_HIT".equals(oldOutcome);
+                        ||"STOP_LOSS_HIT".equals(oldOutcome)||PendingOrderPlan.Status.COMPLETED.name().equals(oldStatus);
                     long issuedBar=prefs.getLong(prefix+"sourceBar",0L);
                     if(terminal && lastClosedBar>issuedBar){
                         prefs.edit().remove(prefix+"issued").remove(prefix+"expires")
@@ -226,11 +226,11 @@ public class MainActivity extends Activity {
                                             .putInt(prefix+"liveWins",liveWins+1);
                                         liveWins++;
                                     }
+                                    if(reached>=6){
+                                        progress.putString(prefix+"outcome","TP6_HIT")
+                                            .putString(prefix+"status",PendingOrderPlan.Status.COMPLETED.name());
+                                    }
                                     progress.apply();
-                                }
-                                if(System.currentTimeMillis()>=plan.expiresAtMillis){
-                                    prefs.edit().putString(prefix+"status",PendingOrderPlan.Status.EXPIRED.name())
-                                        .putString(prefix+"outcome","EXPIRED_AFTER_ACTIVATION").apply();
                                 }
                             }
                         }
