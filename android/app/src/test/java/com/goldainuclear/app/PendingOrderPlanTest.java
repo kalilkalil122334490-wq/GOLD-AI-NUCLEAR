@@ -30,6 +30,26 @@ public class PendingOrderPlanTest {
         assertEquals(PendingOrderPlan.Status.ACTIVATED,plan(PendingOrderPlan.Type.SELL_STOP).evaluate(1999,2000));
     }
 
+    @Test public void buyPendingOrdersTriggerOnAskAndSellPendingOrdersOnBid() {
+        assertEquals(PendingOrderPlan.Status.PENDING,
+            plan(PendingOrderPlan.Type.BUY_LIMIT).evaluate(1999.8,2000.2,2000));
+        assertEquals(PendingOrderPlan.Status.ACTIVATED,
+            plan(PendingOrderPlan.Type.BUY_LIMIT).evaluate(1999.7,1999.9,2000));
+        assertEquals(PendingOrderPlan.Status.PENDING,
+            plan(PendingOrderPlan.Type.SELL_LIMIT).evaluate(1999.8,2000.2,2000));
+        assertEquals(PendingOrderPlan.Status.ACTIVATED,
+            plan(PendingOrderPlan.Type.SELL_LIMIT).evaluate(2000.1,2000.3,2000));
+        assertEquals(PendingOrderPlan.Status.ACTIVATED,
+            plan(PendingOrderPlan.Type.BUY_STOP).evaluate(2000.0,2000.1,2000));
+        assertEquals(PendingOrderPlan.Status.ACTIVATED,
+            plan(PendingOrderPlan.Type.SELL_STOP).evaluate(1999.9,2000.0,2000));
+    }
+
+    @Test public void invalidBidAskCannotActivatePendingOrder() {
+        assertEquals(PendingOrderPlan.Status.PENDING,
+            plan(PendingOrderPlan.Type.BUY_STOP).evaluate(2001.0,2000.0,2000));
+    }
+
     @Test public void insufficientTypeSpecificHistoryCannotCreatePlan() {
         PendingOrderCalibration.Result calibration=PendingOrderCalibration.evaluate(PendingOrderPlan.Type.BUY_STOP,49,0);
         assertFalse(calibration.eligible());
