@@ -49,7 +49,7 @@ final class SampledSignalEngine {
                             List<XausSpotFeed.Candle> h4,
                             List<XausSpotFeed.Candle> d1,
                             double livePrice, long quoteTime) {
-        return consensus(m1,m5,m15,m30,h1,h4,d1,livePrice,quoteTime,0,0);
+        return waitFor("Bid/Ask والسبريد غير متاحة؛ لا يسمح هذا المسار القديم بإصدار توصية مباشرة.", "يلزم سعر تنفيذي Bid/Ask موثق.");
     }
 
     static Result consensus(List<XausSpotFeed.Candle> m1,
@@ -60,8 +60,7 @@ final class SampledSignalEngine {
                             List<XausSpotFeed.Candle> h4,
                             List<XausSpotFeed.Candle> d1,
                             double livePrice, long quoteTime, int historicalWins, int historicalLosses) {
-        return consensus(m1,m5,m15,m30,h1,h4,d1,livePrice,livePrice,0.0,livePrice,
-            quoteTime,historicalWins,historicalLosses);
+        return waitFor("Bid/Ask والسبريد غير متاحة؛ لا يسمح هذا المسار القديم بإصدار توصية مباشرة.", "يلزم سعر تنفيذي Bid/Ask موثق.");
     }
 
     /** Uses executable-side quote fields for informational entry estimates: BUY at ask, SELL at bid. */
