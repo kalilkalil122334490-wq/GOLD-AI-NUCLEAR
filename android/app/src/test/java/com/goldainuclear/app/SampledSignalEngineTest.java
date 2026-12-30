@@ -17,7 +17,17 @@ public class SampledSignalEngineTest {\n    // Test-only adapter: production cal
     }
 
 
-    private List<XausSpotFeed.Candle> candles(long seconds, boolean rising) {
+
+    private SampledSignalEngine.Result consensusWithSyntheticTestQuote(
+            List<XausSpotFeed.Candle> m1,List<XausSpotFeed.Candle> m5,
+            List<XausSpotFeed.Candle> m15,List<XausSpotFeed.Candle> m30,
+            List<XausSpotFeed.Candle> h1,List<XausSpotFeed.Candle> h4,
+            List<XausSpotFeed.Candle> d1,double bid,double ask,double spread,
+            double price,long quoteTime,int wins,int losses) {
+        return SampledSignalEngine.consensus(m1,m5,m15,m30,h1,h4,d1,
+            bid,ask,spread,price,quoteTime,wins,losses);
+    }
+\n    private List<XausSpotFeed.Candle> candles(long seconds, boolean rising) {
         long now=System.currentTimeMillis()/1000L;
         long bucket=(now/seconds)*seconds;
         List<XausSpotFeed.Candle> bars=new ArrayList<>();
