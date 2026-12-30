@@ -62,6 +62,33 @@ public class SampledSignalEngineTest {
         assertTrue(result.detail.contains("تعارض اتجاهي"));
     }
 
+    @Test public void buyEntryUsesAskRatherThanMidPrice() {
+        long now=System.currentTimeMillis()/1000L;
+        SampledSignalEngine.Result result=SampledSignalEngine.consensus(
+            null,candles(300,true),candles(900,true),null,null,null,null,
+            3503.90,3504.10,0.20,3504.00,now,50,0);
+        assertEquals("BUY",result.direction);
+        assertEquals(3504.10,result.entry,0.000001);
+    }
+
+    @Test public void sellEntryUsesBidRatherThanMidPrice() {
+        long now=System.currentTimeMillis()/1000L;
+        SampledSignalEngine.Result result=SampledSignalEngine.consensus(
+            null,candles(300,false),candles(900,false),null,null,null,null,
+            3503.90,3504.10,0.20,3504.00,now,50,0);
+        assertEquals("SELL",result.direction);
+        assertEquals(3503.90,result.entry,0.000001);
+    }
+
+    @Test public void mismatchedSpreadCannotIssueSignal() {
+        long now=System.currentTimeMillis()/1000L;
+        SampledSignalEngine.Result result=SampledSignalEngine.consensus(
+            null,candles(300,true),candles(900,true),null,null,null,null,
+            3503.90,3504.10,0.05,3504.00,now,50,0);
+        assertEquals("WAIT",result.direction);
+        assertTrue(result.detail.contains("Bid/Ask"));
+    }
+
     @Test public void staleQuoteNeverIssuesSignal() {
         long now=System.currentTimeMillis()/1000L;
         SampledSignalEngine.Result result=SampledSignalEngine.consensus(
