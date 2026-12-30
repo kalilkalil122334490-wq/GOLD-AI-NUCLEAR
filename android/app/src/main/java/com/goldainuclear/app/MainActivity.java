@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
     private void updatePendingShadowCalibration(java.util.List<XausSpotFeed.Candle> candles){
         if(pendingCalibrationView==null)return;
         android.content.SharedPreferences prefs=getSharedPreferences("gold_pending_plans",MODE_PRIVATE);
-        StringBuilder out=new StringBuilder("معايرة تاريخية M15 • صلاحية الخطة 15 دقيقة • لا تُرسل أوامر إلى XM/MT5\n");
+        StringBuilder out=new StringBuilder("محاكاة OHLC استرشادية M15 • لا تتضمن سبريد تاريخي/انزلاق XM • لا تُرسل أوامر إلى XM/MT5\n");
         double atr=PendingOrderShadowSimulator.latestCompletedAtr(candles);
         for(PendingOrderPlan.Type type:PendingOrderPlan.Type.values()){
             String key=type.name(),prefix=key+"_";
@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
                 PendingOrderPlan plan=null;
                 if(issued==0L && probability.eligible && hasLiveQuote && Double.isFinite(atr) && atr>0){
                     plan=PendingOrderPlanFactory.create(type,stats,candles,latestBid,latestAsk,atr,System.currentTimeMillis(),
-                        "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة مع فلتر سحب السيولة والاختراق الكاذب؛ ATR للوقف فقط",
+                        "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة مع فلتر ذيل سحب سيولة/استرداد مستوى من OHLC؛ ATR للوقف فقط",
                         "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
                     prefs.edit().putLong(prefix+"issued",plan.issuedAtMillis)
                         .putLong(prefix+"expires",plan.expiresAtMillis)
