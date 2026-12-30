@@ -34,9 +34,9 @@ final class PendingOrderShadowSimulator {
     }
 
     private static final class Candidate {
-        final double trigger, stop, target;
-        Candidate(double trigger,double stop,double target){
-            this.trigger=trigger;this.stop=stop;this.target=target;
+        final double trigger, stop, invalidation, target;
+        Candidate(double trigger,double stop,double invalidation,double target){
+            this.trigger=trigger;this.stop=stop;this.invalidation=invalidation;this.target=target;
         }
     }
 
@@ -86,6 +86,12 @@ final class PendingOrderShadowSimulator {
             XausSpotFeed.Candle b=bars.get(j);
             boolean trigger=triggered(type,b,c.trigger);
             if(!activated) {
+                boolean invalidated=PendingOrderPlan.isBuy(type)
+                    ? b.low<=c.invalidation : b.high>=c.invalidation;
+                // OHLC cannot reveal which level was crossed first inside one candle.
+                // Exclude that case rather than granting the setup a favorable fill.
+                if(invalidated&&trigger) return Outcome.AMBIGUOUS;
+                if(invalidated) return Outcome.NO_TRIGGER;
                 if(!trigger) continue;
                 activated=true;
             }
@@ -114,7 +120,8 @@ final class PendingOrderShadowSimulator {
         PendingMarketStructure.Setup setup=PendingMarketStructure.find(
             bars,structureEnd,type,reference,atr);
         if(setup==null)return null;
-        return new Candidate(setup.trigger,setup.stop,setup.target(1,PendingOrderPlan.isBuy(type)));
+        return new Candidate(setup.trigger,setup.stop,setup.invalidation,
+            setup.target(1,PendingOrderPlan.isBuy(type)));
     }
 
     /** ATR(14) from the 14 bars immediately before candidateIndex; candidate excluded. */
