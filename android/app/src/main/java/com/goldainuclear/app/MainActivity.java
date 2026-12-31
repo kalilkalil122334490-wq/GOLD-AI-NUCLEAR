@@ -349,7 +349,7 @@ public class MainActivity extends Activity {
             if(i>0)report.append("\n\n");
             report.append(JapaneseCandleExpert.analyze(all.get(i),frames[i],now));
         }
-        report.append("\\n\\nملاحظة: النماذج الفنية احتمالية وليست ضماناً أو أمراً تنفيذياً. لا تُصدر هذه القراءة BUY/SELL وحدها؛ يلزم توافق بقية المحللات والسعر الحي.");
+        report.append("\n\nملاحظة: النماذج الفنية احتمالية وليست ضماناً أو أمراً تنفيذياً. لا تُصدر هذه القراءة BUY/SELL وحدها؛ يلزم توافق بقية المحللات والسعر الحي.");
         candleExpertView.setText(report.toString());
     }
 
@@ -378,7 +378,7 @@ public class MainActivity extends Activity {
             signalView.setTextColor(0xFF64748B);
             if(signalDetails!=null) signalDetails.setText("تم تعليق عرض أي دخول لأن بث الذهب غير متاح أو قديم. لا تعتمد على مستويات التوصية المحفوظة أثناء الانقطاع. ستُعاد مراجعة الحالة عند عودة سعر حي موثوق.");
             if(signalExpiryView!=null) signalExpiryView.setText("الحالة: انتظار عودة السعر الحي");
-            if(analystView!=null) analystView.setText(r.diagnostics+"\\nحالة السعر: WAIT • لا تصدر توصية اعتماداً على بيانات مخزنة أو قديمة.");
+            if(analystView!=null) analystView.setText(r.diagnostics+"\nحالة السعر: WAIT • لا تصدر توصية اعتماداً على بيانات مخزنة أو قديمة.");
             if(historyView!=null) historyView.setText(loadSignalHistory());
             syncHomeSignal();
             return;
