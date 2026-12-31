@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gold-ai-nuclear.invalid/schemas/xm-mt5-bridge-v1.json",
+  "title": "GOLD AI NUCLEAR XM MT5 read-only bridge messages",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "type", "symbol", "bid", "ask", "time_msc", "source"],
+      "properties": {
+        "schema": { "const": "gold-xm-bridge.v1" },
+        "type": { "const": "quote" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "bid": { "type": "number", "exclusiveMinimum": 0 },
+        "ask": { "type": "number", "exclusiveMinimum": 0 },
+        "time_msc": { "type": "integer", "minimum": 1 },
+        "source": { "const": "XM_MT5" }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "type", "symbol", "timeframe", "source", "bars"],
+      "properties": {
+        "schema": { "const": "gold-xm-bridge.v1" },
+        "type": { "const": "candle_batch" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "timeframe": { "enum": ["M1", "M5", "M15", "M30", "H1", "H4", "D1"] },
+        "source": { "const": "XM_MT5" },
+        "bars": {
+          "type": "array",
+          "minItems": 220,
+          "maxItems": 1000,
+          "items": { "$ref": "#/$defs/bar" }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "type", "symbol", "timeframe", "time", "open", "high", "low", "close", "tick_volume", "completed", "source"],
+      "properties": {
+        "schema": { "const": "gold-xm-bridge.v1" },
+        "type": { "const": "candle" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "timeframe": { "enum": ["M1", "M5", "M15", "M30", "H1", "H4", "D1"] },
+        "time": { "type": "integer", "minimum": 1 },
+        "open": { "type": "number", "exclusiveMinimum": 0 },
+        "high": { "type": "number", "exclusiveMinimum": 0 },
+        "low": { "type": "number", "exclusiveMinimum": 0 },
+        "close": { "type": "number", "exclusiveMinimum": 0 },
+        "tick_volume": { "type": "integer", "minimum": 0 },
+        "completed": { "const": true },
+        "source": { "const": "XM_MT5" }
+      }
+    }
+  ],
+  "$defs": {
+    "bar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["time", "open", "high", "low", "close", "tick_volume", "completed"],
+      "properties": {
+        "time": { "type": "integer", "minimum": 1 },
+        "open": { "type": "number", "exclusiveMinimum": 0 },
+        "high": { "type": "number", "exclusiveMinimum": 0 },
+        "low": { "type": "number", "exclusiveMinimum": 0 },
+        "close": { "type": "number", "exclusiveMinimum": 0 },
+        "tick_volume": { "type": "integer", "minimum": 0 },
+        "completed": { "const": true }
+      }
+    }
+  }
+}
