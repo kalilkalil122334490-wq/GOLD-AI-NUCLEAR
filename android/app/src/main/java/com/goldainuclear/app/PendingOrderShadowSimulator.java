@@ -91,6 +91,7 @@ final class PendingOrderShadowSimulator {
         for(int j=baseIndex+1;j<=last;j++) {
             XausSpotFeed.Candle b=bars.get(j);
             boolean trigger=triggered(type,b,c.trigger);
+            boolean activatedOnThisBar=false;
             if(!activated) {
                 boolean invalidated=PendingOrderPlan.isBuy(type)
                     ? b.low<=c.invalidation : b.high>=c.invalidation;
@@ -100,9 +101,14 @@ final class PendingOrderShadowSimulator {
                 if(invalidated) return Outcome.NO_TRIGGER;
                 if(!trigger) continue;
                 activated=true;
+                activatedOnThisBar=true;
             }
             boolean stopHit=PendingOrderPlan.isBuy(type)?b.low<=c.stop:b.high>=c.stop;
             boolean targetHit=PendingOrderPlan.isBuy(type)?b.high>=c.target:b.low<=c.target;
+            // The candle that activates a pending order cannot also prove a TP/SL
+            // outcome: OHLC does not reveal whether the exit level was crossed
+            // before or after the entry level. Exclude rather than assume a fill.
+            if(activatedOnThisBar&&(stopHit||targetHit)) return Outcome.AMBIGUOUS;
             if(stopHit&&targetHit) return Outcome.AMBIGUOUS;
             if(stopHit) return Outcome.LOSS;
             if(targetHit) return Outcome.WIN;
