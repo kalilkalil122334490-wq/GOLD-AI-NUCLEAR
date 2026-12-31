@@ -115,10 +115,12 @@ final class JapaneseCandleExpert {
     private static String pct(double v) { return String.format(Locale.US,"%.0f%%",v*100.0); }
 
     private static final class Geometry {
+        final double open, high, low, close;
         final double body, upper, lower, range, bodyRatio, upperRatio, lowerRatio, closeLocation;
         final boolean bullish;
         final String direction;
         Geometry(XausSpotFeed.Candle c) {
+            open=c.open; high=c.high; low=c.low; close=c.close;
             body=Math.abs(c.close-c.open);
             upper=c.high-Math.max(c.open,c.close);
             lower=Math.min(c.open,c.close)-c.low;
