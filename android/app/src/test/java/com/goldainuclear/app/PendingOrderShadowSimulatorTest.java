@@ -90,6 +90,19 @@ public class PendingOrderShadowSimulatorTest {
         }
     }
 
+    @Test public void activatedPendingOrderWithoutTpOrSlIsCountedAsInsufficient() {
+        List<XausSpotFeed.Candle> bars=scenario(PendingOrderPlan.Type.BUY_STOP,false,false);
+        // Keep the trigger candle, but make the following candle remain between SL and TP.
+        bars.set(17,bar(17*900+1,2001.5,2001.7,2001.3,2001.5));
+        PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(
+            bars,PendingOrderPlan.Type.BUY_STOP,"M15",2);
+        assertEquals(0,stats.wins);
+        assertEquals(0,stats.losses);
+        assertEquals(1,stats.insufficient);
+        assertEquals(0,stats.completedSamples());
+        assertFalse(stats.probability().eligible);
+    }
+
     @Test public void stopLossIsCountedAsLossForBuyAndSellStops() {
         for(PendingOrderPlan.Type type:new PendingOrderPlan.Type[]{
                 PendingOrderPlan.Type.BUY_STOP,PendingOrderPlan.Type.SELL_STOP}) {
