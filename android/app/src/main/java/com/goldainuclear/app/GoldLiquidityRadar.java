@@ -56,7 +56,7 @@ final class GoldLiquidityRadar {
         long ageSeconds=now/1000L-latestBar.timestamp;
         if(ageSeconds<0||ageSeconds>180)
             return "نشاط السعر: آخر شمعة M1 مكتملة قديمة أو توقيتها غير صالح؛ المؤشر غير متاح حالياً.";
-        for(int i=last-20;i<=last;i++)
+        for(int i=last-19;i<=last;i++)
             if(complete.get(i).timestamp-complete.get(i-1).timestamp!=60L)
                 return "نشاط السعر: توجد فجوة في شموع M1؛ لا نعرض اندفاعاً من بيانات متقطعة.";
         double latest=latestBar.high-latestBar.low, sum=0;
