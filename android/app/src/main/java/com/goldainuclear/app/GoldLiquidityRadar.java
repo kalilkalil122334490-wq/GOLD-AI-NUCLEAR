@@ -43,11 +43,15 @@ final class GoldLiquidityRadar {
     private static String marketActivity(List<XausSpotFeed.Candle> candles,long now){
         if(candles==null) return "نشاط السعر: بانتظار شموع M1 مكتملة لقياس اتساع النطاق.";
         List<XausSpotFeed.Candle> complete=new ArrayList<>();
-        for(XausSpotFeed.Candle c:candles) if(c!=null&&c.fullOhlc) complete.add(c);
-        // The feed may append a still-forming newest candle. Exclude it exactly
-        // as the signal/replay engines do, even when it has valid OHLC fields.
-        if(complete.size()<22) return "نشاط السعر: نحتاج 21 شمعة M1 مكتملة إضافة إلى الشمعة الحالية؛ لا يمكن تقييم الاندفاع بعد.";
-        int last=complete.size()-2;
+        // Candle.fullOhlc describes whether OHLC fields are populated, not whether
+        // the minute has closed: REST history can mark the current minute full too.
+        // Use the M1 bucket boundary to exclude the forming minute consistently,
+        // whether it arrived through REST or as a partial SignalR candle.
+        long currentMinute=(now/60000L)*60L;
+        for(XausSpotFeed.Candle c:candles)
+            if(c!=null&&c.fullOhlc&&c.timestamp<currentMinute) complete.add(c);
+        if(complete.size()<21) return "نشاط السعر: نحتاج 21 شمعة M1 مكتملة؛ لا يمكن تقييم الاندفاع بعد.";
+        int last=complete.size()-1;
         XausSpotFeed.Candle latestBar=complete.get(last);
         long ageSeconds=now/1000L-latestBar.timestamp;
         if(ageSeconds<0||ageSeconds>180)
