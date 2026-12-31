@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "relay"))
-from receiver import Store, ValidationError, validate_message
+from receiver import Store, ValidationError, parse_candle_query, validate_message
 
 
 NOW = 1_800_000_000
@@ -99,6 +99,28 @@ class ReceiverValidationTests(unittest.TestCase):
             store.save(old_candle, NOW)
             with self.assertRaisesRegex(ValidationError, "candle_not_newer_than_latest"):
                 store.save(old_candle, NOW)
+
+
+    def test_candle_query_parser_accepts_valid_defaults_and_limits(self):
+        self.assertEqual(parse_candle_query("timeframe=M1"), ("M1", 400))
+        self.assertEqual(parse_candle_query("timeframe=H4&limit=220"), ("H4", 220))
+        self.assertEqual(parse_candle_query("timeframe=D1&limit=1000"), ("D1", 1000))
+
+    def test_candle_query_parser_rejects_malformed_or_ambiguous_queries(self):
+        invalid = [
+            "timeframe",                 # missing '=' with strict parsing
+            "timeframe=M1&limit",        # malformed second parameter
+            "timeframe=M1&timeframe=H1", # duplicate timeframe
+            "timeframe=M1&limit=10&x=1",
+            "timeframe=UNKNOWN",
+            "timeframe=M1&limit=not-a-number",
+            "timeframe=M1&limit=0",
+            "timeframe=M1&limit=1001",
+        ]
+        for query in invalid:
+            with self.subTest(query=query):
+                with self.assertRaises(ValidationError):
+                    parse_candle_query(query)
 
 
 if __name__ == "__main__":
