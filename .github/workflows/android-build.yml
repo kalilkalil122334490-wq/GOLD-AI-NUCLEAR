@@ -2,7 +2,7 @@ name: Android Debug APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, ci/android-validation-pr6]
     paths:
       - "android/**"
       - "bridge/**"
