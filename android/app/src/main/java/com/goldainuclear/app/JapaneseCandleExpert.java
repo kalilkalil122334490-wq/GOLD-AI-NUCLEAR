@@ -18,14 +18,17 @@ final class JapaneseCandleExpert {
             return heading(timeframe) + "\nلا توجد شموع OHLC كافية للتحليل.";
         }
         List<XausSpotFeed.Candle> bars = new ArrayList<>();
+        boolean malformedOhlc = false;
         for (XausSpotFeed.Candle c : input) {
             if (c == null || c.timestamp <= 0 || c.timestamp + seconds > nowSeconds) continue;
-            if (!valid(c)) continue;
+            if (!valid(c)) { malformedOhlc = true; continue; }
             if (!bars.isEmpty() && c.timestamp <= bars.get(bars.size()-1).timestamp) continue;
             bars.add(c);
         }
         if (bars.isEmpty()) {
-            return heading(timeframe) + "\nبانتظار إغلاق أول شمعة مكتملة؛ لا نحلل الشمعة الجارية كإشارة مؤكدة.";
+            return heading(timeframe) + (malformedOhlc
+                ? "\nلا توجد شموع OHLC صالحة؛ تم رفض بيانات غير منطقية."
+                : "\nبانتظار إغلاق أول شمعة مكتملة؛ لا نحلل الشمعة الجارية كإشارة مؤكدة.");
         }
         int n = bars.size();
         XausSpotFeed.Candle last = bars.get(n-1);
