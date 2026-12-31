@@ -102,3 +102,11 @@ Run it only on loopback with `XM_RELAY_TOKEN` set to a long random secret, optio
 The receiver rejects invalid symbols, crossed quotes, non-finite prices, invalid OHLC geometry, incomplete bars, future timestamps, unsorted batches, and stale/out-of-order incremental updates. It does not yet provide an authenticated Android read API, token rotation endpoint, deployment manifests, monitoring, or production hardening. Do not point the Android app or the MT5 EA at it until those pieces and end-to-end acceptance tests are complete.
 
 Behavioral tests are in `tests/test_receiver.py`; static EA/schema checks remain in `tests/test_bridge_contract.py`.
+
+
+## Authenticated read API for Android (prototype)
+The receiver now exposes two read-only GET routes, separate from the MT5 publisher credential:
+- `GET /v1/quote` — latest stored quote plus calculated age; returns HTTP 503 when the broker tick is older than 30 seconds.
+- `GET /v1/candles?timeframe=M1&limit=400` — completed candles in chronological order; timeframe is one of M1/M5/M15/M30/H1/H4/D1 and limit is 1–1000.
+
+Configure a distinct `XM_RELAY_READ_TOKEN` for the Android read client. Keep `XM_RELAY_TOKEN` exclusively for the MT5 publisher. Do not reuse the write token in the Android app. Both routes require HTTPS and bearer authentication; `/healthz` is process health only and is intentionally unauthenticated. The app must still validate source, quote age, timestamps, OHLC and all timeframes before it can display XM as its source. This read API has not been deployed or connected to Android yet.
