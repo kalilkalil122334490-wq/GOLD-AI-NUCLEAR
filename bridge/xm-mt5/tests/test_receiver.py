@@ -154,8 +154,10 @@ class ReceiverHttpReadApiTests(unittest.TestCase):
         self.store.db.close()
         self.tmp.cleanup()
 
-    def get(self, path, token="test-read-token"):
-        headers = {"X-Forwarded-Proto": "https"}
+    def get(self, path, token="test-read-token", proto="https"):
+        headers = {}
+        if proto is not None:
+            headers["X-Forwarded-Proto"] = proto
         if token is not None:
             headers["Authorization"] = "Bearer " + token
         request = Request(self.base + path, headers=headers)
@@ -174,6 +176,33 @@ class ReceiverHttpReadApiTests(unittest.TestCase):
         status, body = self.get("/v1/candles?timeframe=M1", token="wrong")
         self.assertEqual(status, 401)
         self.assertEqual(body["error"], "unauthorized")
+
+
+    def test_http_read_api_fails_closed_when_read_token_is_not_configured(self):
+        with patch.dict(os.environ, {"XM_RELAY_READ_TOKEN": ""}):
+            status, body = self.get("/v1/candles?timeframe=M1")
+        self.assertEqual(status, 503)
+        self.assertEqual(body["error"], "read_token_not_configured")
+
+    def test_http_read_api_requires_forwarded_https(self):
+        status, body = self.get("/v1/candles?timeframe=M1", proto=None)
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"], "https_required")
+
+    def test_http_quote_api_returns_404_when_no_quote_is_available(self):
+        status, body = self.get("/v1/quote")
+        self.assertEqual(status, 404)
+        self.assertEqual(body["error"], "quote_unavailable")
+
+    def test_http_quote_api_rejects_stale_broker_quote(self):
+        stale_ms = (int(time.time()) - 31) * 1000
+        self.store.save({
+            "type": "quote", "symbol": "XAUUSD", "bid": 2300.0,
+            "ask": 2300.5, "time_msc": stale_ms, "source": "XM_MT5",
+        })
+        status, body = self.get("/v1/quote")
+        self.assertEqual(status, 503)
+        self.assertEqual(body["error"], "quote_stale")
 
     def test_http_read_api_returns_chronological_candles(self):
         now = int(time.time())
