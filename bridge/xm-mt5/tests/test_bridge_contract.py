@@ -30,7 +30,7 @@ class ReadOnlyBridgeContractTests(unittest.TestCase):
 
     def test_only_completed_candles_are_published(self):
         self.assertRegex(EA, r"CopyRates\([^;]+,\s*1,\s*1,\s*bars\)")
-        self.assertIn('"completed\\":true', EA)
+        self.assertIn(r'\\"completed\\":true', EA)
 
     def test_transport_requires_https_and_separate_bearer_token(self):
         self.assertIn('StringFind(url, "https://") == 0', EA)
