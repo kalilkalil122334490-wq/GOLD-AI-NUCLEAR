@@ -77,6 +77,7 @@ final class PendingOrderShadowSimulator {
                 case LOSS: losses++; break;
                 case AMBIGUOUS: ambiguous++; break;
                 case NO_TRIGGER: noTrigger++; break;
+                case INSUFFICIENT: insufficient++; break;
                 default: break;
             }
         }
