@@ -32,7 +32,7 @@ public class GoldLiquidityRadarTest {
         String report=GoldLiquidityRadar.report(now,bars);
         assertTrue(report.contains("اندفاع سعري قوي محتمل"));
         assertTrue(report.contains("ليس قياس حجم تداول"));
-        assertTrue(report.contains("آخر شمعة مكتملة"));
+        assertTrue(report.contains("مؤشر النشاط من M1 المكتملة"));
     }
 
     @Test public void radarRejectsStaleOrGappedM1ActivityData() {
