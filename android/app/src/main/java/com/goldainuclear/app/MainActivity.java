@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
     private XausSpotFeed feed;
     private CandlestickChartView chart;
     private TextView priceView, feedStatus, signalView, signalDetails, analystView;
-    private TextView homeSignalView, homeSignalDetails, homeSignalExpiry;
+    private TextView homeSignalView, homeSignalDetails, homeSignalExpiry, candleExpertView;
     private TextView tradeRefreshStatus, signalExpiryView, historyView, newsView, pendingCalibrationView, smartCalculatorView;
     private GoldNewsFeed.Snapshot latestNews;
     private final Runnable newsRefreshTask = new Runnable() { @Override public void run() { GoldNewsFeed.fetch(snapshot -> { latestNews=snapshot; if(newsView!=null) newsView.setText(snapshot.text); }); uiHandler.postDelayed(this, 15L*60L*1000L); } };
@@ -336,6 +336,23 @@ public class MainActivity extends Activity {
         smartCalculatorView.setText(out.toString());
     }
 
+    private void updateCandleExpert(java.util.List<XausSpotFeed.Candle> m1,
+            java.util.List<XausSpotFeed.Candle> m5,java.util.List<XausSpotFeed.Candle> m15,
+            java.util.List<XausSpotFeed.Candle> m30,java.util.List<XausSpotFeed.Candle> h1,
+            java.util.List<XausSpotFeed.Candle> h4,java.util.List<XausSpotFeed.Candle> d1){
+        if(candleExpertView==null)return;
+        long now=System.currentTimeMillis()/1000L;
+        StringBuilder report=new StringBuilder();
+        java.util.List<java.util.List<XausSpotFeed.Candle>> all=java.util.Arrays.asList(m1,m5,m15,m30,h1,h4,d1);
+        String[] frames={"M1","M5","M15","M30","H1","H4","D1"};
+        for(int i=0;i<frames.length;i++){
+            if(i>0)report.append("\\n\\n");
+            report.append(JapaneseCandleExpert.analyze(all.get(i),frames[i],now));
+        }
+        report.append("\\n\\nملاحظة: النماذج الفنية احتمالية وليست ضماناً أو أمراً تنفيذياً. لا تُصدر هذه القراءة BUY/SELL وحدها؛ يلزم توافق بقية المحللات والسعر الحي.");
+        candleExpertView.setText(report.toString());
+    }
+
     private void updateSignal(){
         if(feed==null||signalView==null)return;
         java.util.List<XausSpotFeed.Candle> m1=feed.getCandles("M1");
@@ -345,7 +362,7 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> m30=feed.getCandles("M30");
         java.util.List<XausSpotFeed.Candle> h1=feed.getCandles("H1");
         java.util.List<XausSpotFeed.Candle> h4=feed.getCandles("H4");
-        java.util.List<XausSpotFeed.Candle> d1=feed.getCandles("D1");
+        java.util.List<XausSpotFeed.Candle> d1=feed.getCandles("D1");\n        updateCandleExpert(m1,m5,m15,m30,h1,h4,d1);
         evaluateSignalOutcomes();
         int[] completedOutcomes=completedTradeOutcomes();
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(
@@ -786,6 +803,9 @@ public class MainActivity extends Activity {
         section(signalsScreen,"شروط التوصية","يشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات في إطارين صالحين على الأقل من M1 وM5 وM15، واتفاقهما اتجاهياً. يراجع المجلس الأطر السبعة والمجالات المتخصصة كأدلة سياقية. لا تتحول الفرصة الفنية إلى BUY/SELL إلا بعد توفر 50 نتيجة تاريخية محسومة للاستراتيجية نفسها واجتياز الحد السفلي Wilson عند 95% نسبة 80%. قبل ذلك تبقى WAIT مع تسجيل المرشحات للتقييم. قوة التوافق الفني ليست احتمال ربح. السعر الحي شرط أساسي.");
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
+        section(signalsScreen,"خبير الشموع اليابانية • تحليل OHLC متعدد الأطر","يفحص الشموع المكتملة فقط، ويعرض الجسم والظلال ونسبة الإغلاق والنماذج الفردية والثنائية والثلاثية مع سياق الاتجاه والتأكيد والإبطال. هذه قراءة فنية مساعدة وليست توصية مستقلة.");
+        candleExpertView=text("خبير الشموع اليابانية: بانتظار بيانات OHLC المكتملة…",12,false);
+        signalsScreen.addView(candleExpertView);
         section(signalsScreen,"خطط الأوامر المعلقة • معايرة مستقلة","تُعاد معايرة BUY LIMIT وSELL LIMIT وBUY STOP وSELL STOP كلٌ على حدة من شموع M15 التاريخية. لا تُعرض خطة إلا بعد 50 نتيجة محسومة على الأقل واجتياز Wilson 95% عند 80%. تُحفظ مستويات التفعيل وSL وTP1–TP6 والحالة محلياً، والخطط تحليلية فقط ولا تُرسل إلى XM/MT5.");
         pendingCalibrationView=text("بانتظار شموع M15 مكتملة لإعادة التشغيل التاريخية…",12,false);
         signalsScreen.addView(pendingCalibrationView);
