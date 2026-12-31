@@ -1,0 +1,54 @@
+# XM / MT5 Read-Only XAUUSD Bridge — Integration Contract
+
+Status: DESIGN ONLY. No relay endpoint is deployed and the Android app is not connected to XM by this document.
+
+## Goal
+Provide GOLD AI NUCLEAR with one broker-originated XAUUSD stream for the displayed quote and OHLC candles. The source must be a read-only Expert Advisor running in an XM-connected desktop MT5 terminal (or an explicitly approved VPS). The Android app must never receive or store the XM trading password.
+
+## Data path
+XM MT5 terminal -> read-only MQL5 EA -> authenticated HTTPS relay -> Android app.
+
+The relay is not implemented or provisioned yet. Do not put a guessed URL in the app, do not label Biquote as XM, and do not switch production feed until the relay is deployed and validated end-to-end.
+
+## Read-only boundary
+- EA may read SymbolInfoTick and CopyRates only.
+- EA must not include or call CTrade, OrderSend, PositionOpen, OrderModify, OrderClose, or any trade execution API.
+- No account password, investor password, account number, or trading token is embedded in source or Android resources.
+- Relay authentication uses a separate revocable bridge credential, not an XM credential.
+- HTTPS only. Reject plain HTTP in production.
+- MT5 WebRequest requires the relay origin to be explicitly allow-listed in terminal settings.
+
+## Quote message
+One JSON object per accepted tick:
+```json
+{
+  "schema": "gold-xm-bridge.v1",
+  "type": "quote",
+  "symbol": "XAUUSD",
+  "bid": 0,
+  "ask": 0,
+  "time_msc": 0,
+  "source": "XM_MT5"
+}
+```
+Values above are schema placeholders, not market prices. Use the broker's exact symbol configured for the terminal; map suffix/prefix symbols explicitly and never silently substitute another instrument.
+
+## Candle message
+Publish completed bars only, separately for M1, M5, M15, M30, H1, H4, D1. Each bar includes timeframe, broker bar-open timestamp, open, high, low, close, tick volume, and a completed=true flag. Do not synthesize OHLC from sparse ticks or mix quote providers.
+
+## Relay / app acceptance gates
+1. TLS certificate validation and bridge-token authentication pass.
+2. Relay rejects missing/invalid token, wrong symbol, malformed JSON, non-positive or crossed bid/ask, invalid OHLC, and timestamps too far in the future.
+3. Android verifies source identity, quote age, monotonic timestamps, bid/ask spread, and candle completeness.
+4. Header quote, chart, and signal engine consume the same accepted XM snapshot.
+5. On disconnect, stale quote, symbol mismatch, or incomplete bars: show FEED UNAVAILABLE / WAIT; never fall back silently while displaying an XM label.
+6. Record feed provenance and last-update age in diagnostics.
+7. Verify with captured XM MT5 tick and candle samples, then run Android unit tests, APK build, install/launch smoke test, and UI evidence checks.
+
+## Deployment dependency
+A continuously available MT5 desktop terminal is required. Since MT5 Android does not run Expert Advisors, an always-on desktop or VPS is needed for uninterrupted updates. VPS provisioning or any paid service requires the user's explicit approval before purchase or activation.
+
+## Current state
+- Android feed currently uses Biquote's indicative MT5-derived feed.
+- No official public XM retail quote API has been verified for this app.
+- This contract is not proof of an XM connection and does not authorize trading.
