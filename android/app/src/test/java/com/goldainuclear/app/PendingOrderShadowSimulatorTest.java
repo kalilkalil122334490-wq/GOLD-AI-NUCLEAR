@@ -113,6 +113,17 @@ public class PendingOrderShadowSimulatorTest {
         }
     }
 
+    @Test public void activationAndTargetInSameCandleIsExcludedAsAmbiguous() {
+        List<XausSpotFeed.Candle> bars=scenario(PendingOrderPlan.Type.BUY_STOP,false,false);
+        XausSpotFeed.Candle activation=bars.get(16);
+        bars.set(16,bar(activation.timestamp,activation.open,2005.0,activation.low,2004.0));
+        PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(
+            bars,PendingOrderPlan.Type.BUY_STOP,"M15",2);
+        assertEquals(0,stats.wins);
+        assertEquals(0,stats.losses);
+        assertEquals(1,stats.ambiguous);
+    }
+
     @Test public void sameCandleStopAndTargetIsExcludedAsAmbiguous() {
         PendingOrderShadowSimulator.Stats stats=PendingOrderShadowSimulator.replay(
             scenario(PendingOrderPlan.Type.BUY_STOP,false,true),
