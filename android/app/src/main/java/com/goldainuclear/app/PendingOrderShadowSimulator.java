@@ -19,12 +19,17 @@ final class PendingOrderShadowSimulator {
     static final class Stats {
         final PendingOrderPlan.Type type;
         final String timeframe;
-        final int expiryBars, wins, losses, ambiguous, noTrigger;
+        final int expiryBars, wins, losses, ambiguous, noTrigger, insufficient;
         final String strategyId;
         Stats(PendingOrderPlan.Type type, String timeframe, int expiryBars,
               int wins, int losses, int ambiguous, int noTrigger) {
+            this(type,timeframe,expiryBars,wins,losses,ambiguous,noTrigger,0);
+        }
+        Stats(PendingOrderPlan.Type type, String timeframe, int expiryBars,
+              int wins, int losses, int ambiguous, int noTrigger, int insufficient) {
             this.type=type; this.timeframe=timeframe; this.expiryBars=expiryBars;
-            this.wins=wins; this.losses=losses; this.ambiguous=ambiguous; this.noTrigger=noTrigger;
+            this.wins=wins; this.losses=losses; this.ambiguous=ambiguous;
+            this.noTrigger=noTrigger; this.insufficient=insufficient;
             this.strategyId=strategyKey(type,timeframe,expiryBars);
         }
         int completedSamples(){ return wins+losses; }
@@ -54,7 +59,7 @@ final class PendingOrderShadowSimulator {
 
         List<XausSpotFeed.Candle> bars=new ArrayList<>(candles);
         validateBars(bars);
-        int wins=0,losses=0,ambiguous=0,noTrigger=0;
+        int wins=0,losses=0,ambiguous=0,noTrigger=0,insufficient=0;
         long frameSeconds=timeframeSeconds(timeframe);
         // Anchor candidate selection to absolute candle time so a rolling 1000-bar
         // feed cannot shift the sample grid and recount the same historical setup.
@@ -75,7 +80,7 @@ final class PendingOrderShadowSimulator {
                 default: break;
             }
         }
-        return new Stats(type,timeframe,expiryBars,wins,losses,ambiguous,noTrigger);
+        return new Stats(type,timeframe,expiryBars,wins,losses,ambiguous,noTrigger,insufficient);
     }
 
     private static Outcome evaluateCandidate(List<XausSpotFeed.Candle> bars,int baseIndex,
