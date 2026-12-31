@@ -30,7 +30,7 @@ Do not call the app finished or provide an APK as a verified release until the l
 
 ## Latest build verification
 - Android Debug APK workflow run #371 for commit `81df7e33e3279b8b1618e0d427ad7f72ae5e5b0d` passed build, Android unit tests, APK package checks and emulator smoke test. This does not establish direct XM quote accuracy, broker execution, or physical-device compatibility.
-- Pending-order unresolved-outcome accounting and the gold liquidity session radar (including the M1 range-expansion proxy) are new changes on the isolated follow-up branch. No CI run for these changes has been returned yet; do not mark them successful until build, unit tests and emulator smoke test pass.
+- Pending-order unresolved-outcome accounting and the gold liquidity session radar (including the M1 range-expansion proxy) were validated by Android Debug APK workflow run #373 for commit `6a99a03870b4ff461da0b5054004694ec88948fd`: build, Android unit tests, APK package verification, and emulator smoke checks all passed. The APK artifact was uploaded. The smoke-test log confirms validated XAUUSD REST/SignalR ticks, screenshot capture, UI hierarchy capture, and `ALL_EMULATOR_CHECKS=PASS`. The separate diagnostics-artifact upload step warned that `.ci-diagnostics/` was not found, so the screenshot/log bundle itself was not retained as a downloadable artifact. This is CI/emulator verification only, not XM broker-feed verification or physical-phone verification.
 
 ## Approved feature backlog (not to be represented as completed)
 - Deeper liquidity/sweep and false-breakout analysis, imbalance/FVG and supply/demand zones based on available OHLC only (not order-book claims).
