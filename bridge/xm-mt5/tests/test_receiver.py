@@ -74,7 +74,7 @@ class ReceiverValidationTests(unittest.TestCase):
             batch = envelope("candle_batch", timeframe="M1",
                              bars=[bar(NOW - 220 + i) for i in range(220)])
             store.save(validate_message(batch, "XAUUSD", NOW), NOW)
-            old_candle = validate_message(envelope("candle", timeframe="M1", **bar(NOW - 1)),
+            old_candle = validate_message(envelope("candle", timeframe="M1", **bar(NOW)),
                                            "XAUUSD", NOW)
             store.save(old_candle, NOW)
             with self.assertRaisesRegex(ValidationError, "candle_not_newer_than_latest"):
