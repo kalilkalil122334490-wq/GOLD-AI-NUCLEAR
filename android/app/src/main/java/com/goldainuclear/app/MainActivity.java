@@ -269,6 +269,7 @@ public class MainActivity extends Activity {
                    .append(stats.losses).append(" خسارة • Wilson 95%: ").append(probability.lowerBoundText)
                    .append(" • عينات محسومة: ").append(stats.completedSamples())
                    .append(" • ملتبسة مستبعدة: ").append(historical.ambiguous)
+                   .append(" • تفعّلت ولم تُحسم: ").append(historical.insufficient)
                    .append(" • بلا تفعيل: ").append(historical.noTrigger).append("\n");
                 if(plan!=null){
                     String status=prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name());
