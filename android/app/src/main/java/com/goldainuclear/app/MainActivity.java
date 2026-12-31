@@ -353,23 +353,14 @@ public class MainActivity extends Activity {
             completedOutcomes[0],completedOutcomes[1]);
         updateSmartCalculator(r);
         if(!hasLiveQuote){
-            // A feed outage is not a new WAIT signal. Preserve an unexpired recommendation
-            // visibly and keep its wall-clock expiry countdown running without fresh quotes.
-            long nowMillis=System.currentTimeMillis();
-            if(("BUY".equals(lastSignalDirection)||"SELL".equals(lastSignalDirection)) && signalExpiresAt>nowMillis){
-                String side="BUY".equals(lastSignalDirection)?"شراء":"بيع";
-                signalView.setText("توصية قائمة • "+side+" (انقطاع مؤقت في السعر)");
-                signalView.setTextColor("BUY".equals(lastSignalDirection)?0xFF35C477:0xFFFF6666);
-                if(signalDetails!=null)signalDetails.setText(signalPrefs.getString("active_details","التوصية محفوظة حتى الإبطال أو انتهاء الصلاحية.")
-                    +"\nتنبيه: السعر الحي منقطع حالياً؛ لا تعتمد على مستوياتها قبل عودة التحديث.");
-                if(signalExpiryView!=null){uiHandler.removeCallbacks(countdownTask);uiHandler.post(countdownTask);}
-            } else {
-                signalView.setText("التوصية الحالية: انتظار البيانات");
-                signalView.setTextColor(0xFF64748B);
-                signalDetails.setText("لا يوجد سعر حي مؤكد حالياً؛ لا دخول شراء أو بيع حتى عودة السعر والتحقق من الشموع.");
-                if(signalExpiryView!=null)signalExpiryView.setText("الصلاحية: لا توجد توصية نشطة");
-            }
-            if(analystView!=null) analystView.setText(r.diagnostics+"\nحالة السعر: لا يوجد سعر حي مؤكد؛ لا تصدر توصية اعتماداً على البيانات المخزنة.");
+            // Fail closed: never display BUY/SELL as actionable while the live quote is unavailable.
+            // Keep the saved plan in history/preferences, but suspend its actionable presentation
+            // until a fresh quote returns and the normal lifecycle checks can run again.
+            signalView.setText("التوصية الحالية: WAIT • السعر الحي غير متاح");
+            signalView.setTextColor(0xFF64748B);
+            if(signalDetails!=null) signalDetails.setText("تم تعليق عرض أي دخول لأن بث الذهب غير متاح أو قديم. لا تعتمد على مستويات التوصية المحفوظة أثناء الانقطاع. ستُعاد مراجعة الحالة عند عودة سعر حي موثوق.");
+            if(signalExpiryView!=null) signalExpiryView.setText("الحالة: انتظار عودة السعر الحي");
+            if(analystView!=null) analystView.setText(r.diagnostics+"\\nحالة السعر: WAIT • لا تصدر توصية اعتماداً على بيانات مخزنة أو قديمة.");
             if(historyView!=null) historyView.setText(loadSignalHistory());
             syncHomeSignal();
             return;
