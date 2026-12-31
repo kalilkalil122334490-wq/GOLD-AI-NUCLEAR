@@ -323,6 +323,7 @@ final class XausSpotFeed {
                 }
             } catch(Exception ex) {
                 quoteError=ex.getMessage()==null?"تعذر الاتصال بمصدر Biquote":ex.getMessage();
+                Log.w("GoldLiveFeed","REST quote validation failed: "+quoteError,ex);
             }
 
             String selected;
