@@ -20,6 +20,7 @@ ENUM_TIMEFRAMES g_timeframes[7] =
     PERIOD_H1, PERIOD_H4, PERIOD_D1 };
 string g_tf_names[7] = { "M1", "M5", "M15", "M30", "H1", "H4", "D1" };
 datetime g_last_bar_time[7];
+datetime g_history_retry_after[7];
 bool g_history_sent[7];
 
 bool IsHttps(const string url)
@@ -168,6 +169,7 @@ int OnInit()
       return INIT_FAILED;
      }
    ArrayInitialize(g_last_bar_time, 0);
+   ArrayInitialize(g_history_retry_after, 0);
    ArrayInitialize(g_history_sent, false);
    EventSetTimer(InpIntervalSec);
    return INIT_SUCCEEDED;
@@ -184,7 +186,13 @@ void OnTimer()
    for(int i = 0; i < ArraySize(g_timeframes); i++)
      {
       if(!g_history_sent[i])
-         PublishHistoryBatch(i);
+        {
+         if(TimeLocal() >= g_history_retry_after[i])
+           {
+            if(!PublishHistoryBatch(i))
+               g_history_retry_after[i] = TimeLocal() + 30;
+           }
+        }
       else
          PublishNewestCompletedBar(i);
      }
