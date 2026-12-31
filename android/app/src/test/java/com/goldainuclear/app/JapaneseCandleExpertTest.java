@@ -48,4 +48,21 @@ public class JapaneseCandleExpertTest {
             new XausSpotFeed.Candle(now-60,100,104,96,100.2,10,true));
         assertTrue(JapaneseCandleExpert.analyze(bars,"M1",now).contains("دوجي"));
     }
+
+    @Test public void detectsBullishHarami() {
+        long now=2000000000L;
+        List<XausSpotFeed.Candle> bars=Arrays.asList(
+            new XausSpotFeed.Candle(now-120,110,112,98,100,10,true),
+            new XausSpotFeed.Candle(now-60,102,108,101,106,10,true));
+        assertTrue(JapaneseCandleExpert.analyze(bars,"M1",now).contains("هارامي شرائي"));
+    }
+
+    @Test public void detectsThreeWhiteSoldiers() {
+        long now=2000000000L;
+        List<XausSpotFeed.Candle> bars=Arrays.asList(
+            new XausSpotFeed.Candle(now-180,100,102.5,99.5,102,10,true),
+            new XausSpotFeed.Candle(now-120,102,104.5,101.5,104,10,true),
+            new XausSpotFeed.Candle(now-60,104,106.5,103.5,106,10,true));
+        assertTrue(JapaneseCandleExpert.analyze(bars,"M1",now).contains("ثلاثة جنود بيض"));
+    }
 }
