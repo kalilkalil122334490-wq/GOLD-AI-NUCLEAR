@@ -6,6 +6,7 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android-build.yml"
+  # Dedicated base branch keeps PR6 validation isolated from PR5 and main.
   pull_request:
     branches: [main, ci/android-validation-pr6]
     paths:
