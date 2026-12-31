@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Behavioral tests for the loopback-only XM bridge receiver."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "relay"))
+from receiver import Store, ValidationError, validate_message
+
+
+NOW = 1_800_000_000
+
+
+def bar(ts):
+    return {"time": ts, "open": 2300.0, "high": 2310.0, "low": 2290.0,
+            "close": 2305.0, "tick_volume": 12, "completed": True}
+
+
+def envelope(kind, **extra):
+    return {"schema": "gold-xm-bridge.v1", "type": kind, "symbol": "XAUUSD",
+            "source": "XM_MT5", **extra}
+
+
+class ReceiverValidationTests(unittest.TestCase):
+    def test_accepts_valid_quote(self):
+        msg = envelope("quote", bid=2300.0, ask=2300.5, time_msc=NOW * 1000)
+        self.assertEqual(validate_message(msg, "XAUUSD", NOW)["type"], "quote")
+
+    def test_rejects_crossed_quote_and_wrong_symbol(self):
+        with self.assertRaisesRegex(ValidationError, "crossed_quote"):
+            validate_message(envelope("quote", bid=2301.0, ask=2300.0,
+                                      time_msc=NOW * 1000), "XAUUSD", NOW)
+        with self.assertRaisesRegex(ValidationError, "symbol_not_allowed"):
+            validate_message(envelope("quote", bid=1.0, ask=2.0,
+                                      time_msc=NOW * 1000), "EURUSD", NOW)
+
+    def test_rejects_nan_and_future_quote(self):
+        with self.assertRaises(ValidationError):
+            validate_message(envelope("quote", bid=float("nan"), ask=2.0,
+                                      time_msc=NOW * 1000), "XAUUSD", NOW)
+        with self.assertRaisesRegex(ValidationError, "quote_time_in_future"):
+            validate_message(envelope("quote", bid=1.0, ask=2.0,
+                                      time_msc=(NOW + 61) * 1000), "XAUUSD", NOW)
+
+    def test_batch_requires_220_to_1000_sorted_completed_bars(self):
+        msg = envelope("candle_batch", timeframe="M1", bars=[bar(NOW - 300 + i) for i in range(220)])
+        checked = validate_message(msg, "XAUUSD", NOW)
+        self.assertEqual(len(checked["bars"]), 220)
+        bad = envelope("candle_batch", timeframe="M1", bars=[bar(NOW - 1), bar(NOW - 2)] + [bar(NOW - 220 + i) for i in range(218)])
+        with self.assertRaisesRegex(ValidationError, "batch_times_not_strictly_increasing"):
+            validate_message(bad, "XAUUSD", NOW)
+
+    def test_rejects_incomplete_or_impossible_bar(self):
+        b = bar(NOW - 1)
+        b["completed"] = False
+        with self.assertRaisesRegex(ValidationError, "bar_not_completed"):
+            validate_message(envelope("candle", timeframe="M5", **b), "XAUUSD", NOW)
+        b = bar(NOW - 1)
+        b["high"] = 2200.0
+        with self.assertRaisesRegex(ValidationError, "bar_high_invalid"):
+            validate_message(envelope("candle", timeframe="M5", **b), "XAUUSD", NOW)
+
+    def test_store_rejects_old_quote_and_out_of_order_candle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(str(Path(tmp) / "relay.sqlite3"))
+            q = validate_message(envelope("quote", bid=2300.0, ask=2301.0,
+                                          time_msc=NOW * 1000), "XAUUSD", NOW)
+            store.save(q, NOW)
+            old_q = dict(q, time_msc=NOW * 1000 - 1)
+            with self.assertRaisesRegex(ValidationError, "quote_not_newer_than_latest"):
+                store.save(old_q, NOW)
+            batch = envelope("candle_batch", timeframe="M1",
+                             bars=[bar(NOW - 220 + i) for i in range(220)])
+            store.save(validate_message(batch, "XAUUSD", NOW), NOW)
+            old_candle = validate_message(envelope("candle", timeframe="M1", **bar(NOW - 1)),
+                                           "XAUUSD", NOW)
+            store.save(old_candle, NOW)
+            with self.assertRaisesRegex(ValidationError, "candle_not_newer_than_latest"):
+                store.save(old_candle, NOW)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
