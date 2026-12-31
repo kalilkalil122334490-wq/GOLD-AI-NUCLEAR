@@ -346,7 +346,7 @@ public class MainActivity extends Activity {
         java.util.List<java.util.List<XausSpotFeed.Candle>> all=java.util.Arrays.asList(m1,m5,m15,m30,h1,h4,d1);
         String[] frames={"M1","M5","M15","M30","H1","H4","D1"};
         for(int i=0;i<frames.length;i++){
-            if(i>0)report.append("\\n\\n");
+            if(i>0)report.append("\n\n");
             report.append(JapaneseCandleExpert.analyze(all.get(i),frames[i],now));
         }
         report.append("\\n\\nملاحظة: النماذج الفنية احتمالية وليست ضماناً أو أمراً تنفيذياً. لا تُصدر هذه القراءة BUY/SELL وحدها؛ يلزم توافق بقية المحللات والسعر الحي.");
@@ -362,7 +362,8 @@ public class MainActivity extends Activity {
         java.util.List<XausSpotFeed.Candle> m30=feed.getCandles("M30");
         java.util.List<XausSpotFeed.Candle> h1=feed.getCandles("H1");
         java.util.List<XausSpotFeed.Candle> h4=feed.getCandles("H4");
-        java.util.List<XausSpotFeed.Candle> d1=feed.getCandles("D1");\n        updateCandleExpert(m1,m5,m15,m30,h1,h4,d1);
+        java.util.List<XausSpotFeed.Candle> d1=feed.getCandles("D1");
+        updateCandleExpert(m1,m5,m15,m30,h1,h4,d1);
         evaluateSignalOutcomes();
         int[] completedOutcomes=completedTradeOutcomes();
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(
