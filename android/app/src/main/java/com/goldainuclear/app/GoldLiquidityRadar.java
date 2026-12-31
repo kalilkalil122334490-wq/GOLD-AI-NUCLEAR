@@ -19,10 +19,14 @@ final class GoldLiquidityRadar {
     private GoldLiquidityRadar(){}
 
     private static Calendar at(long dayMillis,String zone,int hour,int minute){
-        Calendar day=Calendar.getInstance(TimeZone.getTimeZone(zone),Locale.US);
-        day.setTimeInMillis(dayMillis);
+        // The schedule loop is anchored to the Istanbul calendar day. Preserve that
+        // civil date when constructing the local session clock; converting the
+        // midnight instant first can shift Tokyo to the following date.
+        Calendar istanbulDay=Calendar.getInstance(ISTANBUL,Locale.US);
+        istanbulDay.setTimeInMillis(dayMillis);
         Calendar c=Calendar.getInstance(TimeZone.getTimeZone(zone),Locale.US);
-        c.clear(); c.set(day.get(Calendar.YEAR),day.get(Calendar.MONTH),day.get(Calendar.DAY_OF_MONTH),hour,minute,0);
+        c.clear(); c.set(istanbulDay.get(Calendar.YEAR),istanbulDay.get(Calendar.MONTH),
+            istanbulDay.get(Calendar.DAY_OF_MONTH),hour,minute,0);
         c.set(Calendar.MILLISECOND,0); return c;
     }
     private static String clock(long millis){
