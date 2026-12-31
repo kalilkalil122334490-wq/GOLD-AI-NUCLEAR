@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "bridge/**"
       - ".github/workflows/android-build.yml"
   # Dedicated base branch keeps PR6 validation isolated from PR5 and main.
   pull_request:
@@ -24,6 +25,8 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+      - name: Validate read-only XM MT5 bridge contract
+        run: python3 -m unittest discover -s bridge/xm-mt5/tests -p 'test_*.py' -v
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
