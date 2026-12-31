@@ -40,20 +40,29 @@ final class GoldLiquidityRadar {
         return mins+" دقيقة";
     }
 
-    private static String marketActivity(List<XausSpotFeed.Candle> candles){
+    private static String marketActivity(List<XausSpotFeed.Candle> candles,long now){
         if(candles==null) return "نشاط السعر: بانتظار شموع M1 مكتملة لقياس اتساع النطاق.";
         List<XausSpotFeed.Candle> complete=new ArrayList<>();
         for(XausSpotFeed.Candle c:candles) if(c!=null&&c.fullOhlc) complete.add(c);
-        if(complete.size()<21) return "نشاط السعر: بيانات M1 المكتملة غير كافية؛ لا يمكن تقييم الاندفاع.";
-        int last=complete.size()-1;
-        double latest=complete.get(last).high-complete.get(last).low, sum=0;
+        // The feed may append a still-forming newest candle. Exclude it exactly
+        // as the signal/replay engines do, even when it has valid OHLC fields.
+        if(complete.size()<22) return "نشاط السعر: نحتاج 21 شمعة M1 مكتملة إضافة إلى الشمعة الحالية؛ لا يمكن تقييم الاندفاع بعد.";
+        int last=complete.size()-2;
+        XausSpotFeed.Candle latestBar=complete.get(last);
+        long ageSeconds=now/1000L-latestBar.timestamp;
+        if(ageSeconds<0||ageSeconds>180)
+            return "نشاط السعر: آخر شمعة M1 مكتملة قديمة أو توقيتها غير صالح؛ المؤشر غير متاح حالياً.";
+        for(int i=last-20;i<=last;i++)
+            if(complete.get(i).timestamp-complete.get(i-1).timestamp!=60L)
+                return "نشاط السعر: توجد فجوة في شموع M1؛ لا نعرض اندفاعاً من بيانات متقطعة.";
+        double latest=latestBar.high-latestBar.low, sum=0;
         for(int i=last-20;i<last;i++) sum+=complete.get(i).high-complete.get(i).low;
         double average=sum/20.0;
         if(!Double.isFinite(latest)||!Double.isFinite(average)||average<=0)
             return "نشاط السعر: تعذر التحقق من جودة نطاق شموع M1.";
         double ratio=latest/average;
         String level=ratio>=1.8?"اندفاع سعري قوي محتمل":ratio>=1.3?"اتساع سعري متوسط":"لا يوجد اتساع سعري غير معتاد";
-        return "مؤشر النشاط من M1: "+level+" • نطاق آخر شمعة/متوسط 20 شمعة: "
+        return "مؤشر النشاط من M1 المكتملة: "+level+" • نطاق آخر شمعة مكتملة/متوسط 20 شمعة: "
             +String.format(Locale.US,"%.2f",ratio)+"x. هذا قياس حركة سعرية وليس قياس حجم تداول أو إثبات دخول السيولة.";
     }
 
@@ -90,7 +99,7 @@ final class GoldLiquidityRadar {
         }
         if(active) out.append("الحالة الزمنية: جلسة رئيسية مفتوحة الآن. هذا لا يؤكد دخول سيولة فعلية.\n");
         else out.append("الحالة الزمنية: خارج ساعات الجلسات الرئيسية حالياً.\n");
-        out.append(marketActivity(candles)).append("\n");
+        out.append(marketActivity(candles,now)).append("\n");
         if(next!=Long.MAX_VALUE) out.append("النافذة الرئيسية القادمة: ").append(nextName).append("\n")
             .append("الموعد: ").append(clock(next)).append("\n")
             .append("المتبقي: ").append(remaining(next-now)).append("\n");
