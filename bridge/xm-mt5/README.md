@@ -52,3 +52,16 @@ A continuously available MT5 desktop terminal is required. Since MT5 Android doe
 - Android feed currently uses Biquote's indicative MT5-derived feed.
 - No official public XM retail quote API has been verified for this app.
 - This contract is not proof of an XM connection and does not authorize trading.
+
+## EA prototype added
+Source: `GoldXmReadOnlyBridge.mq5` in this directory.
+
+- Reads the configured broker symbol with `SymbolInfoTick`.
+- Publishes completed bars only using `CopyRates` at shift 1 for M1/M5/M15/M30/H1/H4/D1.
+- Uses two operator-supplied HTTPS endpoint inputs and a separate relay-only bearer token.
+- Does not contain trading/order APIs and does not contain XM account credentials.
+- The exact symbol must match the symbol shown by the connected XM MT5 terminal (some account types may use a suffix).
+
+Before running: compile in MetaEditor, add the relay HTTPS origin to MT5 Tools -> Options -> Expert Advisors -> Allow WebRequest, and configure the quote URL, candle URL, and relay token. Do not invent endpoint paths: the relay implementation must publish and document those paths first.
+
+**Validation status:** source committed as a prototype only. It has not yet been compiled by MetaEditor, exercised against a live XM terminal, or tested against a deployed relay. It is not ready to connect to the production Android app.
