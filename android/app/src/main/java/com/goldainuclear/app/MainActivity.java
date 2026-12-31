@@ -356,7 +356,7 @@ public class MainActivity extends Activity {
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(
             m1,m5,m15,m30,h1,h4,d1,latestBid,latestAsk,latestSpread,latestPrice,latestQuoteTime,
             completedOutcomes[0],completedOutcomes[1]);
-        updateSmartCalculator(r);
+        updateSmartCalculator(r);\n        if(analystView!=null) analystView.setText(JapaneseCandleExpert.analyze(m15,"M15"));
         if(!hasLiveQuote){
             // A feed outage is not a new WAIT signal. Preserve an unexpired recommendation
             // visibly and keep its wall-clock expiry countdown running without fresh quotes.
