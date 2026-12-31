@@ -35,10 +35,30 @@ final class GoldLiquidityRadar {
         if(hours>0)return hours+" ساعة "+mins+" دقيقة";
         return mins+" دقيقة";
     }
+
+    private static String marketActivity(List<XausSpotFeed.Candle> candles){
+        if(candles==null) return "نشاط السعر: بانتظار شموع M1 مكتملة لقياس اتساع النطاق.";
+        List<XausSpotFeed.Candle> complete=new ArrayList<>();
+        for(XausSpotFeed.Candle c:candles) if(c!=null&&c.fullOhlc) complete.add(c);
+        if(complete.size()<21) return "نشاط السعر: بيانات M1 المكتملة غير كافية؛ لا يمكن تقييم الاندفاع.";
+        int last=complete.size()-1;
+        double latest=complete.get(last).high-complete.get(last).low, sum=0;
+        for(int i=last-20;i<last;i++) sum+=complete.get(i).high-complete.get(i).low;
+        double average=sum/20.0;
+        if(!Double.isFinite(latest)||!Double.isFinite(average)||average<=0)
+            return "نشاط السعر: تعذر التحقق من جودة نطاق شموع M1.";
+        double ratio=latest/average;
+        String level=ratio>=1.8?"اندفاع سعري قوي محتمل":ratio>=1.3?"اتساع سعري متوسط":"لا يوجد اتساع سعري غير معتاد";
+        return "مؤشر النشاط من M1: "+level+" • نطاق آخر شمعة/متوسط 20 شمعة: "
+            +String.format(Locale.US,"%.2f",ratio)+"x. هذا قياس حركة سعرية وليس قياس حجم تداول أو إثبات دخول السيولة.";
+    }
+
     private static boolean weekday(Calendar c){
         int d=c.get(Calendar.DAY_OF_WEEK); return d!=Calendar.SATURDAY && d!=Calendar.SUNDAY;
     }
-    static String report(long now){
+    static String report(long now){ return report(now,null); }
+
+    static String report(long now,List<XausSpotFeed.Candle> candles){
         StringBuilder out=new StringBuilder("رادار جلسات الذهب • جميع الأوقات بتوقيت تركيا (Europe/Istanbul)\n");
         long next=Long.MAX_VALUE; String nextName="";
         List<String> schedule=new ArrayList<>();
@@ -66,6 +86,7 @@ final class GoldLiquidityRadar {
         }
         if(active) out.append("الحالة الزمنية: جلسة رئيسية مفتوحة الآن. هذا لا يؤكد دخول سيولة فعلية.\n");
         else out.append("الحالة الزمنية: خارج ساعات الجلسات الرئيسية حالياً.\n");
+        out.append(marketActivity(candles)).append("\n");
         if(next!=Long.MAX_VALUE) out.append("النافذة الرئيسية القادمة: ").append(nextName).append("\n")
             .append("الموعد: ").append(clock(next)).append("\n")
             .append("المتبقي: ").append(remaining(next-now)).append("\n");
