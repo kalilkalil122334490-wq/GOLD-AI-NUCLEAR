@@ -12,6 +12,7 @@ on:
     branches: [main, ci/android-validation-pr6]
     paths:
       - "android/**"
+      - "bridge/**"
       - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
