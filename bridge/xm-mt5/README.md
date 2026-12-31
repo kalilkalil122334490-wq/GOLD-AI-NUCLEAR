@@ -70,3 +70,22 @@ Before running: compile in MetaEditor, add the relay HTTPS origin to MT5 Tools -
 The EA now defaults to publishing a 400-bar completed-candle batch for each timeframe (configurable from 220 to 1000). It sends a `candle_batch` JSON message once per timeframe, then sends newly completed bars as individual `candle` messages. A timeframe is not marked initialized unless the requested history count is available and the relay accepts the batch. The relay must support both message types and preserve the supplied chronological bar order.
 
 **Compatibility note:** this extends the initial contract. The relay endpoint must validate and accept `type=candle_batch` before this EA can be used. No deployed relay currently exists.
+
+## Versioned wire contract
+Machine-readable schema: `xm-mt5-bridge.schema.json`.
+
+The relay must accept exactly these message variants:
+- `quote`: positive bid/ask, `ask >= bid`, broker tick time in milliseconds, and `source=XM_MT5`.
+- `candle_batch`: 220–1000 completed OHLC bars for one supported timeframe, in strictly increasing chronological order.
+- `candle`: one newly completed bar after the initial batch.
+
+Required relay-side controls before any production connection:
+1. Validate the bearer token in constant time, support rotation/revocation, and never log it.
+2. Enforce TLS, request-size limits, per-token rate limits, and strict JSON schema validation.
+3. Bind the token to one approved symbol and account/source label; reject symbol/source mismatches.
+4. Reject crossed/invalid quotes, impossible OHLC geometry, duplicate/out-of-order bars, and timestamps too far in the future.
+5. Compute quote age from broker `time_msc`; expose server receive time separately. A stale quote or missing timeframe must cause the Android app to show WAIT, never reuse a previous BUY/SELL.
+6. Keep quote and candle provenance together so the app cannot mix this feed with another provider.
+7. Return explicit machine-readable errors; do not silently accept partial history.
+
+The schema is a contract, not a deployed API. The relay implementation, durable storage, endpoint URLs, secrets, TLS domain, and operational monitoring still need to be provisioned and tested. No credentials should be committed to this repository.
