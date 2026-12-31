@@ -54,6 +54,16 @@ final class JapaneseCandleExpert {
                 patterns.add("نجمة صباحية محتملة (نموذج ثلاثي)");
             if (priorUp && smallMiddle && c.close<c.open && c.close<(a.open+a.close)/2.0)
                 patterns.add("نجمة مسائية محتملة (نموذج ثلاثي)");
+            boolean threeBull=a.close>a.open && b.close>b.open && c.close>c.open
+                && b.close>a.close && c.close>b.close
+                && (a.close-a.open)/ar>=0.45 && (b.close-b.open)/br>=0.45
+                && (c.close-c.open)/range>=0.45;
+            boolean threeBear=a.close<a.open && b.close<b.open && c.close<c.open
+                && b.close<a.close && c.close<b.close
+                && (a.open-a.close)/ar>=0.45 && (b.open-b.close)/br>=0.45
+                && (c.open-c.close)/range>=0.45;
+            if (threeBull) patterns.add("ثلاثة جنود بيض محتملون (نموذج ثلاثي)");
+            if (threeBear) patterns.add("ثلاثة غربان سود محتملة (نموذج ثلاثي)");
         }
         if (n >= 2) {
             XausSpotFeed.Candle prev=bars.get(n-2);
@@ -63,6 +73,24 @@ final class JapaneseCandleExpert {
                 patterns.add("ابتلاع شرائي محتمل (نموذج ثنائي)");
             if(prevBull && bear && last.open>=prev.close && last.close<=prev.open)
                 patterns.add("ابتلاع بيعي محتمل (نموذج ثنائي)");
+            double prevBody=Math.abs(prev.close-prev.open);
+            double lastBody=Math.abs(last.close-last.open);
+            if(prevBear && bull && last.open>=prev.close && last.close<=prev.open
+                && lastBody<prevBody)
+                patterns.add("هارامي شرائي محتمل (نموذج ثنائي)");
+            if(prevBull && bear && last.open<=prev.close && last.close>=prev.open
+                && lastBody<prevBody)
+                patterns.add("هارامي بيعي محتمل (نموذج ثنائي)");
+            double prevMid=(prev.open+prev.close)/2.0;
+            if(prevBear && bull && last.open<prev.low && last.close>prevMid && last.close<prev.open)
+                patterns.add("خط اختراق شرائي محتمل (Piercing Line)");
+            if(prevBull && bear && last.open>prev.high && last.close<prevMid && last.close>prev.open)
+                patterns.add("سحابة داكنة محتملة (Dark Cloud Cover)");
+            double twinTolerance=Math.max(0.01,Math.max(prev.high-prev.low,range)*0.05);
+            if(Math.abs(last.low-prev.low)<=twinTolerance && prevBear && bull)
+                patterns.add("قاع ملاقط محتمل (Tweezer Bottom)");
+            if(Math.abs(last.high-prev.high)<=twinTolerance && prevBull && bear)
+                patterns.add("قمة ملاقط محتملة (Tweezer Top)");
         }
         if(bodyPct<=10.0) patterns.add("دوجي: تردد وتقارب الافتتاح والإغلاق");
         if(bodyPct>0 && lower>=body*2.0 && upper<=Math.max(body*0.5,range*0.08) && closePosition>=60.0)
