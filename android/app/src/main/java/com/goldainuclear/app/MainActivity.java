@@ -31,7 +31,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private XausSpotFeed feed;
     private CandlestickChartView chart;
-    private TextView priceView, feedStatus, signalView, signalDetails, analystView;
+    private TextView priceView, feedStatus, signalView, signalDetails, analystView, candleExpertView;
     private TextView homeSignalView, homeSignalDetails, homeSignalExpiry;
     private TextView tradeRefreshStatus, signalExpiryView, historyView, newsView, pendingCalibrationView, smartCalculatorView, liquidityRadarView;
     private GoldNewsFeed.Snapshot latestNews;
@@ -127,6 +127,22 @@ public class MainActivity extends Activity {
         if(feed==null)return;
         java.util.List<XausSpotFeed.Candle> candles=feed.getCandles(selectedTimeframe);
         if(chart!=null)chart.setMarketData(candles,hasLiveQuote?latestPrice:Double.NaN,selectedTimeframe);
+        updateCandleExpert();
+    }
+
+    /** Exchange-market candle education and evidence report; never a binary-options or trade-execution signal. */
+    private void updateCandleExpert(){
+        if(candleExpertView==null || feed==null)return;
+        StringBuilder report=new StringBuilder("تحليل سوق البورصة • XAUUSD\n");
+        report.append("المصدر الحالي: بيانات Biquote الاسترشادية؛ ليست تغذية XM مؤكدة. لا تُرسل أوامر تداول.\n");
+        String[] frames={"M1","M5","M15","M30","H1","H4","D1"};
+        for(String tf:frames){
+            report.append("\n━━━━━━━━ ").append(tf);
+            if(tf.equals(selectedTimeframe))report.append(" • الإطار المختار");
+            report.append(" ━━━━━━━━\n");
+            report.append(JapaneseCandleExpert.analyze(feed.getCandles(tf),tf)).append("\n");
+        }
+        candleExpertView.setText(report.toString());
     }
 
     private void syncHomeSignal(){
@@ -800,8 +816,11 @@ public class MainActivity extends Activity {
         signalsScreen.addView(signalView);
         signalDetails=text("نجمع عينات السعر. لا نعرض توصية قبل اكتمال بيانات كافية.",13,false);signalsScreen.addView(signalDetails);
         section(signalsScreen,"شروط التوصية","يشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات في إطارين صالحين على الأقل من M1 وM5 وM15، واتفاقهما اتجاهياً. يراجع المجلس الأطر السبعة والمجالات المتخصصة كأدلة سياقية. لا تتحول الفرصة الفنية إلى BUY/SELL إلا بعد توفر 50 نتيجة تاريخية محسومة للاستراتيجية نفسها واجتياز الحد السفلي Wilson عند 95% نسبة 80%. قبل ذلك تبقى WAIT مع تسجيل المرشحات للتقييم. قوة التوافق الفني ليست احتمال ربح. السعر الحي شرط أساسي.");
-        analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);\n        analystView.setText(JapaneseCandleExpert.analyze(feed==null?null:feed.getCandles("M15"),"M15"));
-        signalsScreen.addView(analystView);
+        analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);\n        signalsScreen.addView(analystView);
+        section(signalsScreen,"خبير الشموع اليابانية • تحليل البورصة","تحليل تعليمي وفني للشموع المكتملة في سوق الذهب XAUUSD، وليس للخيارات الثنائية. يعرض OHLC والجسم والظلال والنسب والنماذج والسياق عبر الأطر السبعة. لا يصدر صفقة مستقلة ولا ينفذ أوامر.");
+        candleExpertView=text("بانتظار بيانات OHLC المكتملة لتحليل الشموع عبر الأطر الزمنية…",13,false);
+        candleExpertView.setTextIsSelectable(true);
+        signalsScreen.addView(candleExpertView);
         section(signalsScreen,"خطط الأوامر المعلقة • معايرة مستقلة","تُعاد معايرة BUY LIMIT وSELL LIMIT وBUY STOP وSELL STOP كلٌ على حدة من شموع M15 التاريخية. لا تُعرض خطة إلا بعد 50 نتيجة محسومة على الأقل واجتياز Wilson 95% عند 80%. تُحفظ مستويات التفعيل وSL وTP1–TP6 والحالة محلياً، والخطط تحليلية فقط ولا تُرسل إلى XM/MT5.");
         pendingCalibrationView=text("بانتظار شموع M15 مكتملة لإعادة التشغيل التاريخية…",12,false);
         signalsScreen.addView(pendingCalibrationView);
