@@ -37,6 +37,9 @@ class ReceiverValidationTests(unittest.TestCase):
                                       time_msc=NOW * 1000), "EURUSD", NOW)
 
     def test_rejects_nan_and_future_quote(self):
+        with self.assertRaisesRegex(ValidationError, "quote_stale"):
+            validate_message(envelope("quote", bid=1.0, ask=2.0,
+                                      time_msc=(NOW - 31) * 1000), "XAUUSD", NOW)
         with self.assertRaises(ValidationError):
             validate_message(envelope("quote", bid=float("nan"), ask=2.0,
                                       time_msc=NOW * 1000), "XAUUSD", NOW)
