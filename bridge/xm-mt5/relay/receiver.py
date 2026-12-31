@@ -15,6 +15,7 @@ import time
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 from typing import Any
 
 SCHEMA = "gold-xm-bridge.v1"
@@ -127,6 +128,28 @@ class Store:
             PRIMARY KEY(symbol,timeframe,time))""")
         self.db.commit()
 
+
+    def latest_quote(self, symbol: str) -> dict | None:
+        with self.lock:
+            row = self.db.execute(
+                "SELECT bid,ask,time_msc,received_at,source FROM quotes WHERE symbol=?",
+                (symbol,)).fetchone()
+        if row is None:
+            return None
+        return {"symbol": symbol, "bid": row[0], "ask": row[1], "time_msc": row[2],
+                "received_at": row[3], "source": row[4]}
+
+    def candles(self, symbol: str, timeframe: str, limit: int) -> list[dict]:
+        with self.lock:
+            rows = self.db.execute(
+                """SELECT time,open,high,low,close,tick_volume,source FROM candles
+                   WHERE symbol=? AND timeframe=? ORDER BY time DESC LIMIT ?""",
+                (symbol, timeframe, limit)).fetchall()
+        rows.reverse()
+        return [{"time": r[0], "open": r[1], "high": r[2], "low": r[3],
+                 "close": r[4], "tick_volume": r[5], "source": r[6],
+                 "completed": True} for r in rows]
+
     def save(self, message: dict, received_at: int | None = None) -> None:
         received_at = int(time.time()) if received_at is None else int(received_at)
         with self.lock, self.db:
@@ -175,7 +198,45 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/healthz":
             return self._reply(200, {"ok": True, "service": "read-only-xm-relay"})
-        self._reply(404, {"error": "not_found"})
+        token = os.environ.get("XM_RELAY_READ_TOKEN", "")
+        symbol = os.environ.get("XM_SYMBOL", "XAUUSD")
+        if not token:
+            return self._reply(503, {"error": "read_token_not_configured"})
+        if self.headers.get("X-Forwarded-Proto", "").lower() != "https":
+            return self._reply(400, {"error": "https_required"})
+        supplied = self.headers.get("Authorization", "")
+        if not hmac.compare_digest(supplied.encode(), ("Bearer " + token).encode()):
+            return self._reply(401, {"error": "unauthorized"})
+        parsed = urlparse(self.path)
+        store: Store = self.server.store
+        if parsed.path == "/v1/quote":
+            quote = store.latest_quote(symbol)
+            if quote is None:
+                return self._reply(404, {"error": "quote_unavailable"})
+            age = max(0, int(time.time() * 1000) - quote["time_msc"])
+            if age > MAX_QUOTE_AGE_SECONDS * 1000:
+                return self._reply(503, {"error": "quote_stale", "age_ms": age,
+                                         "source": quote["source"]})
+            return self._reply(200, {"quote": quote, "age_ms": age})
+        if parsed.path == "/v1/candles":
+            params = parse_qs(parsed.query, strict_parsing=True)
+            tf_values, limit_values = params.get("timeframe", []), params.get("limit", ["400"])
+            if set(params) not in ({"timeframe"}, {"timeframe", "limit"}):
+                return self._reply(400, {"error": "query_parameters_invalid"})
+            if len(tf_values) != 1 or len(limit_values) != 1 or tf_values[0] not in TIMEFRAMES:
+                return self._reply(400, {"error": "timeframe_or_limit_invalid"})
+            try:
+                limit = int(limit_values[0])
+            except ValueError:
+                return self._reply(400, {"error": "limit_invalid"})
+            if not 1 <= limit <= 1000:
+                return self._reply(400, {"error": "limit_out_of_range"})
+            candles = store.candles(symbol, tf_values[0], limit)
+            if not candles:
+                return self._reply(404, {"error": "candles_unavailable"})
+            return self._reply(200, {"symbol": symbol, "timeframe": tf_values[0],
+                                     "source": "XM_MT5", "candles": candles})
+        return self._reply(404, {"error": "not_found"})
 
     def do_POST(self):
         token = os.environ.get("XM_RELAY_TOKEN", "")
