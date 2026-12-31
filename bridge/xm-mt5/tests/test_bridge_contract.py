@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Static safety/contract checks for the read-only XM MT5 bridge prototype."""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+EA = (ROOT / "GoldXmReadOnlyBridge.mq5").read_text(encoding="utf-8")
+
+
+class ReadOnlyBridgeContractTests(unittest.TestCase):
+    def test_no_trade_execution_api_or_trade_library(self):
+        forbidden = (
+            r"\bCTrade\b", r"\bOrderSend\s*\(", r"\bOrderModify\s*\(",
+            r"\bOrderClose\s*\(", r"\bPositionOpen\s*\(",
+            r"\bPositionClose\s*\(", r"\bOrderDelete\s*\(",
+        )
+        for pattern in forbidden:
+            self.assertIsNone(re.search(pattern, EA), f"forbidden API found: {pattern}")
+
+    def test_only_expected_market_read_apis_are_used(self):
+        self.assertIn("SymbolInfoTick(", EA)
+        self.assertIn("CopyRates(", EA)
+        self.assertNotIn("AccountInfo", EA)
+
+    def test_all_seven_timeframes_are_declared(self):
+        for tf in ("PERIOD_M1", "PERIOD_M5", "PERIOD_M15", "PERIOD_M30",
+                   "PERIOD_H1", "PERIOD_H4", "PERIOD_D1"):
+            self.assertIn(tf, EA)
+
+    def test_only_completed_candles_are_published(self):
+        self.assertRegex(EA, r"CopyRates\([^;]+,\s*1,\s*1,\s*bars\)")
+        self.assertIn('"completed\\":true', EA)
+
+    def test_transport_requires_https_and_separate_bearer_token(self):
+        self.assertIn('StringFind(url, "https://") == 0', EA)
+        self.assertIn("Authorization: Bearer ", EA)
+        self.assertNotIn("password", EA.lower())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
