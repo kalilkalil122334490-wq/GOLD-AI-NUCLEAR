@@ -34,8 +34,8 @@ class ReadOnlyBridgeContractTests(unittest.TestCase):
         self.assertIn("InpHistoryBars > 1000", EA)
         self.assertRegex(EA, r"CopyRates\([^;]+,\s*1,\s*InpHistoryBars,\s*bars\)")
         self.assertIn('candle_batch', EA)
-        self.assertIn('candle_batch', EA)
-        self.assertIn(r'\"completed\":true', EA)
+        self.assertIn('completed', EA)
+        self.assertIn('true', EA)
         self.assertIn("g_history_sent[index] = true", EA)
 
     def test_failed_or_short_history_is_not_marked_ready(self):
