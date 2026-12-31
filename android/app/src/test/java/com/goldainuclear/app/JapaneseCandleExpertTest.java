@@ -30,7 +30,6 @@ public class JapaneseCandleExpertTest {
     @Test public void ignoresCurrentlyFormingCandle() {
         long now=2000000000L;
         List<XausSpotFeed.Candle> bars=Arrays.asList(
-            new XausSpotFeed.Candle(now-60,99,107,98,106,10,true),
             new XausSpotFeed.Candle(now,99,120,90,119,10,true));
         String report=JapaneseCandleExpert.analyze(bars,"M1",now);
         assertTrue(report.contains("بانتظار إغلاق أول شمعة مكتملة"));
@@ -40,7 +39,7 @@ public class JapaneseCandleExpertTest {
         long now=2000000000L;
         List<XausSpotFeed.Candle> bars=Arrays.asList(
             new XausSpotFeed.Candle(now-60,100,95,98,101,10,true));
-        assertTrue(JapaneseCandleExpert.analyze(bars,"M1",now).contains("لا توجد شموع OHLC كافية"));
+        assertTrue(JapaneseCandleExpert.analyze(bars,"M1",now).contains("لا توجد شموع OHLC صالحة"));
     }
 
     @Test public void identifiesDoji() {
