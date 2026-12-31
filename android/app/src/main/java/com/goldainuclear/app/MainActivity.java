@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
     };
     private String selectedTimeframe="M15";
     private double latestPrice=Double.NaN;
+    private double latestBid=Double.NaN, latestAsk=Double.NaN, latestSpread=Double.NaN;
     private long latestQuoteTime=0;
     private boolean hasLiveQuote=false;
     private long lastSignalEvaluationWallMs=0L;
@@ -131,16 +132,47 @@ public class MainActivity extends Activity {
         if(homeSignalDetails!=null && signalDetails!=null)homeSignalDetails.setText(signalDetails.getText());
         if(homeSignalExpiry!=null && signalExpiryView!=null)homeSignalExpiry.setText(signalExpiryView.getText());
     }
+    private static String pendingTypeArabic(PendingOrderPlan.Type type){
+        switch(type){
+            case BUY_LIMIT:return "شراء محدد (BUY LIMIT)";
+            case SELL_LIMIT:return "بيع محدد (SELL LIMIT)";
+            case BUY_STOP:return "شراء إيقاف (BUY STOP)";
+            case SELL_STOP:return "بيع إيقاف (SELL STOP)";
+            default:return type.name();
+        }
+    }
+    private static String pendingStatusArabic(String status){
+        if(PendingOrderPlan.Status.PENDING.name().equals(status))return "معلّق بانتظار التفعيل";
+        if(PendingOrderPlan.Status.ACTIVATED.name().equals(status))return "مُفعّل • متابعة الصفقة";
+        if(PendingOrderPlan.Status.COMPLETED.name().equals(status))return "مكتمل";
+        if(PendingOrderPlan.Status.CANCELLED.name().equals(status))return "ملغى";
+        if(PendingOrderPlan.Status.EXPIRED.name().equals(status))return "انتهت صلاحية الدخول";
+        return status;
+    }
+    private boolean statsKeyMatches(String saved,String current){
+        return saved!=null && saved.equals(current);
+    }
     /** Historical M15 calibration and local informational pending-plan lifecycle. */
     private void updatePendingShadowCalibration(java.util.List<XausSpotFeed.Candle> candles){
         if(pendingCalibrationView==null)return;
         android.content.SharedPreferences prefs=getSharedPreferences("gold_pending_plans",MODE_PRIVATE);
-        StringBuilder out=new StringBuilder("معايرة تاريخية M15 • صلاحية الخطة 15 دقيقة • لا تُرسل أوامر إلى XM/MT5\n");
+        StringBuilder out=new StringBuilder("محاكاة OHLC استرشادية M15 • لا تتضمن سبريد تاريخي/انزلاق XM • لا تُرسل أوامر إلى XM/MT5\n");
         double atr=PendingOrderShadowSimulator.latestCompletedAtr(candles);
         for(PendingOrderPlan.Type type:PendingOrderPlan.Type.values()){
             String key=type.name(),prefix=key+"_";
             try{
                 PendingOrderShadowSimulator.Stats historical=PendingOrderShadowSimulator.replay(candles,type,"M15",1);
+                String savedStrategy=prefs.getString(prefix+"calibrationStrategy","");
+                if(!statsKeyMatches(savedStrategy,historical.strategyId)){
+                    prefs.edit().remove(prefix+"issued").remove(prefix+"expires")
+                        .remove(prefix+"wins").remove(prefix+"losses").remove(prefix+"status")
+                        .remove(prefix+"outcome").remove(prefix+"trigger").remove(prefix+"stop")
+                        .remove(prefix+"invalidation").remove(prefix+"tp1").remove(prefix+"tp2")
+                        .remove(prefix+"tp3").remove(prefix+"tp4").remove(prefix+"tp5").remove(prefix+"tp6")
+                        .remove(prefix+"sourceBar").remove(prefix+"highestTarget")
+                        .putInt(prefix+"liveWins",0).putInt(prefix+"liveLosses",0)
+                        .putString(prefix+"calibrationStrategy",historical.strategyId).apply();
+                }
                 int liveWins=prefs.getInt(prefix+"liveWins",0),liveLosses=prefs.getInt(prefix+"liveLosses",0);
                 PendingOrderShadowSimulator.Stats stats=new PendingOrderShadowSimulator.Stats(type,"M15",1,
                     historical.wins+liveWins,historical.losses+liveLosses,
@@ -154,7 +186,7 @@ public class MainActivity extends Activity {
                     String oldOutcome=prefs.getString(prefix+"outcome","OPEN");
                     boolean terminal=PendingOrderPlan.Status.CANCELLED.name().equals(oldStatus)
                         ||PendingOrderPlan.Status.EXPIRED.name().equals(oldStatus)
-                        ||"STOP_LOSS_HIT".equals(oldOutcome);
+                        ||"STOP_LOSS_HIT".equals(oldOutcome)||PendingOrderPlan.Status.COMPLETED.name().equals(oldStatus);
                     long issuedBar=prefs.getLong(prefix+"sourceBar",0L);
                     if(terminal && lastClosedBar>issuedBar){
                         prefs.edit().remove(prefix+"issued").remove(prefix+"expires")
@@ -162,21 +194,22 @@ public class MainActivity extends Activity {
                             .remove(prefix+"outcome").remove(prefix+"trigger").remove(prefix+"stop").remove(prefix+"invalidation")
                             .remove(prefix+"tp1").remove(prefix+"tp2").remove(prefix+"tp3")
                             .remove(prefix+"tp4").remove(prefix+"tp5").remove(prefix+"tp6")
-                            .remove(prefix+"sourceBar").apply();
+                            .remove(prefix+"sourceBar").remove(prefix+"highestTarget").apply();
                         issued=0L;
                     }
                 }
                 PendingOrderPlan plan=null;
                 if(issued==0L && probability.eligible && hasLiveQuote && Double.isFinite(atr) && atr>0){
-                    plan=PendingOrderPlanFactory.create(type,stats,latestPrice,atr,System.currentTimeMillis(),
-                        "مستوى تفعيل محسوب من ATR(14) وسجل M15 التاريخي لهذا النوع",
+                    plan=PendingOrderPlanFactory.create(type,stats,candles,latestBid,latestAsk,atr,System.currentTimeMillis(),
+                        "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة مع فلتر ذيل سحب سيولة/استرداد مستوى من OHLC؛ ATR للوقف فقط",
                         "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
                     prefs.edit().putLong(prefix+"issued",plan.issuedAtMillis)
                         .putLong(prefix+"expires",plan.expiresAtMillis)
                         .putLong(prefix+"sourceBar",lastClosedBar)
+                        .putString(prefix+"calibrationStrategy",stats.strategyId)
                         .putInt(prefix+"wins",stats.wins).putInt(prefix+"losses",stats.losses)
                         .putString(prefix+"status",PendingOrderPlan.Status.PENDING.name())
-                        .putString(prefix+"outcome","OPEN")
+                        .putString(prefix+"outcome","OPEN").putInt(prefix+"highestTarget",0)
                         .putFloat(prefix+"trigger",(float)plan.trigger).putFloat(prefix+"stop",(float)plan.stop)
                         .putFloat(prefix+"invalidation",(float)plan.invalidationPrice)
                         .putFloat(prefix+"tp1",(float)plan.tp1).putFloat(prefix+"tp2",(float)plan.tp2)
@@ -193,50 +226,42 @@ public class MainActivity extends Activity {
                             prefs.getFloat(prefix+"tp3",Float.NaN),prefs.getFloat(prefix+"tp4",Float.NaN),
                             prefs.getFloat(prefix+"tp5",Float.NaN),prefs.getFloat(prefix+"tp6",Float.NaN),
                             issued,prefs.getLong(prefix+"expires",0L),
-                            "مستوى تفعيل محسوب من ATR(14) وسجل M15 التاريخي لهذا النوع",
-                            "إلغاء إذا تجاوز السعر شرط الإبطال قبل التفعيل أو انتهت الصلاحية");
+                            "دخول مبني على قمة/قاع مؤكد ودعم/مقاومة مع فلتر سحب السيولة والاختراق الكاذب؛ ATR للوقف فقط",
+                            "إلغاء عند كسر مستوى الإبطال قبل التفعيل أو انتهاء صلاحية الدخول");
                         PendingOrderPlan.Status status=PendingOrderPlan.Status.valueOf(
                             prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name()));
                         if(status==PendingOrderPlan.Status.PENDING && hasLiveQuote){
-                            status=plan.evaluate(latestPrice,System.currentTimeMillis());
+                            status=plan.evaluate(latestBid,latestAsk,System.currentTimeMillis());
                             prefs.edit().putString(prefix+"status",status.name()).apply();
                         }
                         if(status==PendingOrderPlan.Status.ACTIVATED && hasLiveQuote){
                             boolean buy=PendingOrderPlan.isBuy(type);
                             String outcome=prefs.getString(prefix+"outcome","OPEN");
                             int highestTarget=prefs.getInt(prefix+"highestTarget",0);
-                            boolean stopped=buy?latestPrice<=plan.stop:latestPrice>=plan.stop;
-                            if("OPEN".equals(outcome) && stopped){
-                                prefs.edit().putString(prefix+"outcome","STOP_LOSS_HIT")
-                                    .putString(prefix+"status",PendingOrderPlan.Status.CANCELLED.name())
-                                    .putInt(prefix+"liveLosses",liveLosses+1).apply();
-                                liveLosses++;
-                            } else if(!"STOP_LOSS_HIT".equals(outcome)){
-                                double[] targets={plan.tp1,plan.tp2,plan.tp3,plan.tp4,plan.tp5,plan.tp6};
-                                int reached=highestTarget;
-                                for(int targetIndex=0;targetIndex<targets.length;targetIndex++){
-                                    boolean hit=buy?latestPrice>=targets[targetIndex]:latestPrice<=targets[targetIndex];
-                                    if(hit)reached=targetIndex+1;
+                            PendingPlanOutcomeTracker.Result transition=PendingPlanOutcomeTracker.evaluate(
+                                buy,buy?latestBid:latestAsk,plan.stop,
+                                new double[]{plan.tp1,plan.tp2,plan.tp3,plan.tp4,plan.tp5,plan.tp6},
+                                highestTarget,outcome);
+                            if(transition.changed){
+                                android.content.SharedPreferences.Editor update=prefs.edit()
+                                    .putInt(prefix+"highestTarget",transition.highestTarget)
+                                    .putString(prefix+"outcome",transition.outcome);
+                                if(transition.completed)
+                                    update.putString(prefix+"status",PendingOrderPlan.Status.COMPLETED.name());
+                                if(transition.lossIncrement>0){
+                                    liveLosses+=transition.lossIncrement;
+                                    update.putInt(prefix+"liveLosses",liveLosses);
                                 }
-                                if(reached>highestTarget){
-                                    android.content.SharedPreferences.Editor progress=prefs.edit()
-                                        .putInt(prefix+"highestTarget",reached);
-                                    if(highestTarget==0 && reached>=1){
-                                        progress.putString(prefix+"outcome","TP1_HIT")
-                                            .putInt(prefix+"liveWins",liveWins+1);
-                                        liveWins++;
-                                    }
-                                    progress.apply();
+                                if(transition.winIncrement>0){
+                                    liveWins+=transition.winIncrement;
+                                    update.putInt(prefix+"liveWins",liveWins);
                                 }
-                                if(System.currentTimeMillis()>=plan.expiresAtMillis){
-                                    prefs.edit().putString(prefix+"status",PendingOrderPlan.Status.EXPIRED.name())
-                                        .putString(prefix+"outcome","EXPIRED_AFTER_ACTIVATION").apply();
-                                }
+                                update.apply();
                             }
                         }
                     }
                 }
-                out.append(key).append(": ").append(stats.wins).append(" نجاح / ")
+                out.append(pendingTypeArabic(type)).append(": ").append(stats.wins).append(" نجاح / ")
                    .append(stats.losses).append(" خسارة • Wilson 95%: ").append(probability.lowerBoundText)
                    .append(" • عينات محسومة: ").append(stats.completedSamples())
                    .append(" • ملتبسة مستبعدة: ").append(historical.ambiguous)
@@ -244,7 +269,7 @@ public class MainActivity extends Activity {
                 if(plan!=null){
                     String status=prefs.getString(prefix+"status",PendingOrderPlan.Status.PENDING.name());
                     String outcome=prefs.getString(prefix+"outcome","OPEN");
-                    out.append("  الحالة: ").append(status).append(" • نتيجة التفعيل: ").append(outcome)
+                    out.append("  الحالة: ").append(pendingStatusArabic(status)).append(" • نتيجة التفعيل: ").append(outcome)
                        .append(" • سعر التفعيل: ").append(fmt(plan.trigger))
                        .append(" • SL: ").append(fmt(plan.stop))
                        .append(" • الأهداف المحققة: ").append(prefs.getInt(prefix+"highestTarget",0)).append("/6")
@@ -300,7 +325,7 @@ public class MainActivity extends Activity {
         }
         String side="BUY".equals(direction)?"شراء BUY":"بيع SELL";
         StringBuilder out=new StringBuilder("المحلل الذكي: ").append(side)
-            .append(" • قوة توافق المؤشرات ").append(Math.round(r.confidence*100)).append("/100")
+            .append(" • قوة توافق فني فقط ").append(Math.round(r.confidence*100)).append("/100")
             .append("\nالسعر المرجعي الحي: ").append(fmt(latestPrice))
             .append("\nالدخول المحسوب: ").append(fmt(entry))
             .append("\nوقف الخسارة ATR: ").append(fmt(stop));
@@ -324,7 +349,7 @@ public class MainActivity extends Activity {
         evaluateSignalOutcomes();
         int[] completedOutcomes=completedTradeOutcomes();
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(
-            m1,m5,m15,m30,h1,h4,d1,latestPrice,latestQuoteTime,
+            m1,m5,m15,m30,h1,h4,d1,latestBid,latestAsk,latestSpread,latestPrice,latestQuoteTime,
             completedOutcomes[0],completedOutcomes[1]);
         updateSmartCalculator(r);
         if(!hasLiveQuote){
@@ -354,14 +379,23 @@ public class MainActivity extends Activity {
         long nowMillis=System.currentTimeMillis();
         if (("BUY".equals(lastSignalDirection) || "SELL".equals(lastSignalDirection)) && signalExpiresAt>nowMillis) {
             double fixedStop=savedSignalDouble("active_stop",Double.NaN);
-            boolean invalidated=("BUY".equals(lastSignalDirection) && hasLiveQuote && latestPrice<=fixedStop)
-                || ("SELL".equals(lastSignalDirection) && hasLiveQuote && latestPrice>=fixedStop);
+            // A BUY position exits on Bid; a SELL position exits on Ask.
+            boolean invalidated=("BUY".equals(lastSignalDirection) && hasLiveQuote && latestBid<=fixedStop)
+                || ("SELL".equals(lastSignalDirection) && hasLiveQuote && latestAsk>=fixedStop);
             if (!invalidated) {
                 String side="BUY".equals(lastSignalDirection)?"شراء":"بيع";
                 signalView.setText("توصية قائمة • "+side+" (ثابتة حتى الإبطال أو الانتهاء)");
                 signalView.setTextColor("BUY".equals(lastSignalDirection)?0xFF35C477:0xFFFF6666);
-                if(signalDetails!=null)signalDetails.setText(signalPrefs.getString("active_details","تم تثبيت التوصية الأصلية ومستوياتها.")
-                    +"\nالحالة: ما زالت قائمة؛ لن تتغير مستويات الدخول والوقف والأهداف بسبب تذبذب تصويت المحللين.");
+                if(signalDetails!=null){
+                    double fixedEntry=savedSignalDouble("active_entry",Double.NaN);
+                    double signedMove="BUY".equals(lastSignalDirection)?latestBid-fixedEntry:fixedEntry-latestAsk;
+                    String priceState=Double.isFinite(fixedEntry)
+                        ? "\nالسعر الحالي: "+fmt(latestPrice)+" • "+("BUY".equals(lastSignalDirection)?"التغير عن الدخول: ":"التغير عن الدخول: ")+fmt(signedMove)
+                        : "";
+                    signalDetails.setText(signalPrefs.getString("active_details","تم تثبيت التوصية الأصلية ومستوياتها.")
+                        +"\nالحالة: توصية مباشرة نشطة وليست أمراً معلقاً؛ لم يُرسل أي أمر إلى XM/MT5."
+                        +priceState+"\nتظل مستوياتها الأصلية ثابتة حتى تحقق الوقف أو أحد الأهداف أو انتهاء الصلاحية.");
+                }
                 if(signalExpiryView!=null){uiHandler.removeCallbacks(countdownTask);uiHandler.post(countdownTask);}
                 if(analystView!=null)analystView.setText(r.diagnostics+"\nالتوصية القائمة محمية من الإلغاء بسبب اختلاف قراءة لاحقة.");
                 if(historyView!=null)historyView.setText(loadSignalHistory());
@@ -423,7 +457,7 @@ public class MainActivity extends Activity {
                 signalDetails.setText("انتهت صلاحية إشارة "+r.direction+"؛ لا تستخدم مستوياتها كصفقة حالية. ننتظر إشارة جديدة.");
                 if(signalExpiryView!=null) signalExpiryView.setText("انتهت صلاحية التوصية بعد 15 دقيقة");
             } else {
-                signalView.setText((r.direction.equals("BUY")?"شراء":"بيع")+" • توافق المؤشرات "+Math.round(r.confidence*100)+"/100");
+                signalView.setText((r.direction.equals("BUY")?"شراء":"بيع")+" • توافق فني "+Math.round(r.confidence*100)+"/100");
                 signalView.setTextColor(r.direction.equals("BUY")?0xFF16803C:0xFFCF3030);
                 signalDetails.setText(r.detail+newsWarning(r.direction)+"\nالدخول الإرشادي: "+fmt(r.entry)+"\nوقف الخسارة: "+fmt(r.stop)
                     +"\nالهدف الأول: "+fmt(r.target1)+"\nالهدف الثاني: "+fmt(r.target2)
@@ -705,7 +739,7 @@ public class MainActivity extends Activity {
         LinearLayout app=new LinearLayout(this);app.setOrientation(LinearLayout.VERTICAL);
         app.setBackgroundColor(0xFF0B1422);app.setPadding(dp(10),dp(6),dp(10),dp(8));
         app.addView(text("GOLD AI NUCLEAR",23,true));
-        app.addView(text("تحليل الذهب الفوري XAUUSD • مصدر مجاني Biquote (بيانات MT5)",14,true));
+        app.addView(text("تحليل الذهب الفوري XAUUSD • Biquote استرشادي وليس اتصال XM/MT5",14,true));
         LinearLayout tabs=new LinearLayout(this);tabs.setOrientation(LinearLayout.HORIZONTAL);
         Button chartTab=new Button(this);chartTab.setText("الشارت");chartTab.setAllCaps(false);
         Button signalsTab=new Button(this);signalsTab.setText("شاشة التوصيات");signalsTab.setAllCaps(false);
@@ -758,7 +792,7 @@ public class MainActivity extends Activity {
         signalView.setTextColor(0xFF64748B);
         signalsScreen.addView(signalView);
         signalDetails=text("نجمع عينات السعر. لا نعرض توصية قبل اكتمال بيانات كافية.",13,false);signalsScreen.addView(signalDetails);
-        section(signalsScreen,"شروط التوصية","يشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات في M1 وM5 وM15، مع مراجعة مجلس المحللين للأطر السبعة M1 وM5 وM15 وM30 وH1 وH4 وD1. لا تصدر BUY/SELL إلا إذا اتفقت الأطر السبعة والمجالات المتخصصة، وكان السعر حياً؛ وإلا فالقرار WAIT.");
+        section(signalsScreen,"شروط التوصية","يشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات في إطارين صالحين على الأقل من M1 وM5 وM15، واتفاقهما اتجاهياً. يراجع المجلس الأطر السبعة والمجالات المتخصصة كأدلة سياقية. لا تتحول الفرصة الفنية إلى BUY/SELL إلا بعد توفر 50 نتيجة تاريخية محسومة للاستراتيجية نفسها واجتياز الحد السفلي Wilson عند 95% نسبة 80%. قبل ذلك تبقى WAIT مع تسجيل المرشحات للتقييم. قوة التوافق الفني ليست احتمال ربح. السعر الحي شرط أساسي.");
         analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
         signalsScreen.addView(analystView);
         section(signalsScreen,"خطط الأوامر المعلقة • معايرة مستقلة","تُعاد معايرة BUY LIMIT وSELL LIMIT وBUY STOP وSELL STOP كلٌ على حدة من شموع M15 التاريخية. لا تُعرض خطة إلا بعد 50 نتيجة محسومة على الأقل واجتياز Wilson 95% عند 80%. تُحفظ مستويات التفعيل وSL وTP1–TP6 والحالة محلياً، والخطط تحليلية فقط ولا تُرسل إلى XM/MT5.");
@@ -829,14 +863,14 @@ public class MainActivity extends Activity {
                     calcBuy.isChecked(),eq,risk,entry,stop,t1,t2,t3,t4,t5,t6,spread,Double.NaN,null);
                 AutomaticTradeCalculator.Result result=AutomaticTradeCalculator.calculate(input);
                 calcResult.setText(result.available
-                    ? "المخاطرة: "+fmt(result.stopLossCash)+" • العقد: "+result.lots
+                    ? "مخاطرة الوقف: "+fmt(result.stopLossCash)+" • المخاطرة مع السبريد: "+fmt(result.totalRiskCash)+" • العقد: "+result.lots
                       +"\\nTP1: "+fmt(result.target1Profit)+" | TP2: "+fmt(result.target2Profit)
                       +" | TP3: "+fmt(result.target3Profit)+" | TP4: "+fmt(result.target4Profit)
                       +" | TP5: "+fmt(result.target5Profit)+" | TP6: "+fmt(result.target6Profit)
                       +"\\nR:R "+String.format(Locale.US,"%.2f / %.2f / %.2f / %.2f / %.2f / %.2f",result.rewardRisk1,result.rewardRisk2,result.rewardRisk3,result.rewardRisk4,result.rewardRisk5,result.rewardRisk6)
                       +"\\nالسبريد: "+fmt(result.spreadCost)+" • الهامش التقديري: "+fmt(result.estimatedMargin)
                     : "الحساب غير مكتمل: "+result.reason
-                      +"\\nتم التحقق من المدخلات، لكن لا يمكن حساب حجم العقد أو الأرباح النقدية دون مواصفات XM المؤكدة وقيمة التحويل لعملة الحساب.");
+                      +"\\nلم يتم ربط مواصفات عقد XAUUSD من XM وقيمة التحويل المؤكدة بعد. لا نستخدم قيماً افتراضية حتى لا نعطي حجم عقد أو مخاطرة مضللة.");
             } catch(Exception ex) { calcResult.setText("تحقق من إدخال جميع الأرقام بصيغة صحيحة."); }
         });
         calculatorScreen.addView(calcButton,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(52)));
@@ -855,7 +889,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},2107);
         feed.start(selectedTimeframe,(snapshot,error)->{
             if(snapshot==null || !snapshot.quoteFresh){
-                hasLiveQuote=false;
+                hasLiveQuote=false;latestBid=Double.NaN;latestAsk=Double.NaN;latestSpread=Double.NaN;
                 String why=snapshot!=null && snapshot.quoteError!=null?snapshot.quoteError:error;
                 String candleState=snapshot!=null?snapshot.candleStatus:"لم تصل بيانات الشموع بعد";
                 feedStatus.setText("لا يوجد سعر حي مؤكد: "+(why==null?"تعذر الاتصال":why)
@@ -865,9 +899,10 @@ public class MainActivity extends Activity {
                 refreshChartFromStore();
                 updateSignal();return;
             }
-            latestPrice=snapshot.price;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
+            latestPrice=snapshot.price;latestBid=snapshot.bid;latestAsk=snapshot.ask;
+            latestSpread=snapshot.spread;latestQuoteTime=snapshot.timestamp;hasLiveQuote=true;
             priceView.setText("XAU/USD  $"+fmt(latestPrice));
-            feedStatus.setText("مصدر Biquote • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()
+            feedStatus.setText("مصدر Biquote الاسترشادي (ليس XM) • السبريد: "+fmt(snapshot.spread)+" • "+selectedTimeframe+" • عدد الشموع: "+feed.getCandles(selectedTimeframe).size()
                 +" • "+snapshot.candleStatus+" • "+marketSession(latestQuoteTime)
                 +" • آخر تحديث: "+localTime(latestQuoteTime)+" • REST احتياطي؛ حالة البث تظهر أعلاه");
             refreshChartFromStore();

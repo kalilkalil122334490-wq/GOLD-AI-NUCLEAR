@@ -6,14 +6,13 @@ import java.util.List;
 
 /**
  * Historical, non-executing replay for pending-order calibration.
- * Uses completed OHLC candles only. ATR for a candidate is calculated exclusively
- * from candles preceding that candidate; future candles are used only for outcome.
- * Results are segregated by order type, timeframe and expiry horizon.
+ * Uses completed OHLC candles only. The shared causal market-structure helper
+ * derives swing/support/resistance levels and rejects reclaimed liquidity sweeps
+ * using only candles through the candidate bar. ATR is limited to buffers and risk.
+ * Future candles are used only for outcome resolution; live and replay setup logic match.
  */
 final class PendingOrderShadowSimulator {
     static final int ATR_PERIOD = 14;
-    static final double TRIGGER_ATR = 1.5;
-    static final double STOP_ATR = 1.0;
 
     enum Outcome { WIN, LOSS, AMBIGUOUS, NO_TRIGGER, INSUFFICIENT }
 
@@ -35,17 +34,16 @@ final class PendingOrderShadowSimulator {
     }
 
     private static final class Candidate {
-        final double trigger, stop, target;
-        Candidate(double trigger,double stop,double target){
-            this.trigger=trigger;this.stop=stop;this.target=target;
+        final double trigger, stop, invalidation, target;
+        Candidate(double trigger,double stop,double invalidation,double target){
+            this.trigger=trigger;this.stop=stop;this.invalidation=invalidation;this.target=target;
         }
     }
 
     static String strategyKey(PendingOrderPlan.Type type,String timeframe,int expiryBars) {
         if(type==null || !validTimeframe(timeframe) || expiryBars<1)
             throw new IllegalArgumentException("نوع الأمر والإطار ومدة الصلاحية مطلوبة");
-        return "XAUUSD:PENDING:"+type.name()+":"+timeframe+":ATR14:T"+TRIGGER_ATR
-            +":SL"+STOP_ATR+":TP1-R1:EXP"+expiryBars+":v1";
+        return "XAUUSD:PENDING:"+type.name()+":"+timeframe+":STRUCTURE40:PIVOT2:SWEEP0.10:BUF0.15:SL0.50:ATR14:TP1-R1:EXP"+expiryBars+":v3";
     }
 
     static Stats replay(List<XausSpotFeed.Candle> candles, PendingOrderPlan.Type type,
@@ -66,7 +64,8 @@ final class PendingOrderShadowSimulator {
             if(!base.fullOhlc || !isContiguous(bars,i-ATR_PERIOD-1,Math.min(bars.size()-2,i+expiryBars),frameSeconds)) continue;
             double atr=atrBefore(bars,i);
             if(!finite(atr)||atr<=0) continue;
-            Candidate c=buildCandidate(base.close,atr,type);
+            Candidate c=buildCandidate(bars,i,base.close,atr,type);
+            if(c==null) continue;
             Outcome outcome=evaluateCandidate(bars,i,c,type,expiryBars);
             switch(outcome) {
                 case WIN: wins++; break;
@@ -87,6 +86,12 @@ final class PendingOrderShadowSimulator {
             XausSpotFeed.Candle b=bars.get(j);
             boolean trigger=triggered(type,b,c.trigger);
             if(!activated) {
+                boolean invalidated=PendingOrderPlan.isBuy(type)
+                    ? b.low<=c.invalidation : b.high>=c.invalidation;
+                // OHLC cannot reveal which level was crossed first inside one candle.
+                // Exclude that case rather than granting the setup a favorable fill.
+                if(invalidated&&trigger) return Outcome.AMBIGUOUS;
+                if(invalidated) return Outcome.NO_TRIGGER;
                 if(!trigger) continue;
                 activated=true;
             }
@@ -109,23 +114,14 @@ final class PendingOrderShadowSimulator {
         }
     }
 
-    private static Candidate buildCandidate(double close,double atr,PendingOrderPlan.Type type) {
-        double distance=TRIGGER_ATR*atr, risk=STOP_ATR*atr;
-        switch(type) {
-            case BUY_LIMIT: {
-                double entry=close-distance; return new Candidate(entry,entry-risk,entry+risk);
-            }
-            case SELL_LIMIT: {
-                double entry=close+distance; return new Candidate(entry,entry+risk,entry-risk);
-            }
-            case BUY_STOP: {
-                double entry=close+distance; return new Candidate(entry,entry-risk,entry+risk);
-            }
-            case SELL_STOP: {
-                double entry=close-distance; return new Candidate(entry,entry+risk,entry-risk);
-            }
-            default: throw new IllegalArgumentException("نوع أمر غير مدعوم");
-        }
+    /** Same causal market-structure algorithm used by the live plan factory. */
+    private static Candidate buildCandidate(List<XausSpotFeed.Candle> bars,int structureEnd,
+                                             double reference,double atr,PendingOrderPlan.Type type) {
+        PendingMarketStructure.Setup setup=PendingMarketStructure.find(
+            bars,structureEnd,type,reference,atr);
+        if(setup==null)return null;
+        return new Candidate(setup.trigger,setup.stop,setup.invalidation,
+            setup.target(1,PendingOrderPlan.isBuy(type)));
     }
 
     /** ATR(14) from the 14 bars immediately before candidateIndex; candidate excluded. */

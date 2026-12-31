@@ -10,8 +10,8 @@ import java.util.List;
  * completed short-term frames. M1 is an execution-timing input, not a mandatory
  * veto over an otherwise aligned M5/M15 setup. Long frames and the analyst
  * council remain contextual evidence rather than an all-seven-frame lock.
- * Historical calibration is reported transparently but cannot deadlock the
- * first signals by requiring 50 outcomes before any signal can be issued.
+ * A technical candidate is never actionable until the same-strategy outcome
+ * journal has at least 50 resolved samples and its 95% Wilson lower bound is >=80%.
  */
 final class SampledSignalEngine {
     private static final int REQUIRED_BARS = 35;
@@ -49,7 +49,7 @@ final class SampledSignalEngine {
                             List<XausSpotFeed.Candle> h4,
                             List<XausSpotFeed.Candle> d1,
                             double livePrice, long quoteTime) {
-        return consensus(m1,m5,m15,m30,h1,h4,d1,livePrice,quoteTime,0,0);
+        return waitFor("Bid/Ask والسبريد غير متاحة؛ لا يسمح هذا المسار القديم بإصدار توصية مباشرة.", "يلزم سعر تنفيذي Bid/Ask موثق.");
     }
 
     static Result consensus(List<XausSpotFeed.Candle> m1,
@@ -60,14 +60,29 @@ final class SampledSignalEngine {
                             List<XausSpotFeed.Candle> h4,
                             List<XausSpotFeed.Candle> d1,
                             double livePrice, long quoteTime, int historicalWins, int historicalLosses) {
+        return waitFor("Bid/Ask والسبريد غير متاحة؛ لا يسمح هذا المسار القديم بإصدار توصية مباشرة.", "يلزم سعر تنفيذي Bid/Ask موثق.");
+    }
+
+    /** Uses executable-side quote fields for informational entry estimates: BUY at ask, SELL at bid. */
+    static Result consensus(List<XausSpotFeed.Candle> m1,
+                            List<XausSpotFeed.Candle> m5,
+                            List<XausSpotFeed.Candle> m15,
+                            List<XausSpotFeed.Candle> m30,
+                            List<XausSpotFeed.Candle> h1,
+                            List<XausSpotFeed.Candle> h4,
+                            List<XausSpotFeed.Candle> d1,
+                            double liveBid,double liveAsk,double liveSpread,double livePrice,
+                            long quoteTime,int historicalWins,int historicalLosses) {
         long now=System.currentTimeMillis()/1000L;
         Frame a=frame(m1,60,now), b=frame(m5,300,now), c=frame(m15,900,now);
         String diagnostic="شموع OHLC مكتملة متتالية: M1 "+a.validBars+"/35 • M5 "+b.validBars+
             "/35 • M15 "+c.validBars+"/35";
         if (quoteTime<=0 || now-quoteTime>120 || quoteTime>now)
             return waitFor("سعر Biquote غير حديث أو توقيته غير صالح؛ أوقفنا التوصية.",diagnostic);
-        if(!finite(livePrice)||livePrice<=0)
-            return waitFor("السعر الحي غير صالح؛ لا يمكن حساب مستويات الدخول.",diagnostic);
+        if(!finite(livePrice)||livePrice<=0||!finite(liveBid)||liveBid<=0
+                ||!finite(liveAsk)||liveAsk<liveBid||!finite(liveSpread)||liveSpread<0
+                ||Math.abs((liveAsk-liveBid)-liveSpread)>Math.max(0.00001,livePrice*0.000001))
+            return waitFor("سعر Bid/Ask أو السبريد غير صالح أو غير متطابق؛ لا يمكن تقدير دخول مباشر موثوق.",diagnostic);
 
         int ready=0, up=0, down=0;
         double scoreSum=0, atrSum=0;
@@ -94,22 +109,32 @@ final class SampledSignalEngine {
         TradeWinProbabilityGate.Result probability=TradeWinProbabilityGate.evaluate(
             Math.max(0,historicalWins),Math.max(0,historicalLosses));
         String calibration=probability.eligible
-            ? "\\nمعايرة تاريخية: "+probability.samples+" نتيجة • الفوز "+probability.winRateText+
-              " • حد Wilson السفلي 95% "+probability.lowerBoundText+"."
-            : "\\nالمعايرة التاريخية ما زالت قيد الجمع ("+probability.samples+
-              "/50 نتيجة مكتملة)؛ لذلك لا ندّعي نسبة نجاح مثبتة، لكنها لا تمنع الإشارة الفنية.";
-        String context="\\nمجلس التحليل الإضافي: "+council.summary()+
-            "\\nيُستخدم توافق الأطر الأطول لرفع/خفض الثقة، وليس لإلغاء فرصة قصيرة صالحة وحده.";
-        double entry=livePrice;
+            ? "\nاجتازت المعايرة التاريخية شرط 80%: "+probability.samples+" نتيجة • الفوز "+probability.winRateText+
+              " • الحد السفلي Wilson عند 95% "+probability.lowerBoundText+"."
+            : "\nلم تجتز المعايرة شرط 80% بعد: "+probability.samples+
+              "/50 نتيجة محسومة • الفوز المرصود "+probability.winRateText+
+              " • الحد السفلي Wilson عند 95% "+probability.lowerBoundText+".";
+        String context="\nمجلس التحليل الإضافي: "+council.summary()+
+            "\nيُستخدم توافق الأطر الأطول لرفع/خفض الثقة، وليس لإلغاء فرصة قصيرة صالحة وحده.";
+        // A BUY is opened on Ask; a SELL is opened on Bid. Mid is display-only.
+        double entry="BUY".equals(side)?liveAsk:liveBid;
         double atrBase=c.ready?c.atr:(b.ready?b.atr:a.atr);
         double risk=Math.max(atrBase*1.5,entry*0.0008);
         if(!finite(risk)||risk<=0)
             return waitFor("تعذر حساب مستويات المخاطرة بصورة سليمة.",diagnostic);
+        double stop="BUY".equals(side)?entry-risk:entry+risk;
+        double target1="BUY".equals(side)?entry+risk:entry-risk;
+        double target2="BUY".equals(side)?entry+2*risk:entry-2*risk;
+        if(!probability.eligible) {
+            String reason="توجد فرصة فنية مرشحة "+side+"، لكن لا توجد بعد أدلة تاريخية كافية لإثبات حد نجاح محافظ لا يقل عن 80%. تبقى WAIT وليست توصية دخول. "+calibration;
+            return new Result("WAIT",reason,diagnostic+"\n"+council.report+"\n"+calibration,
+                score,entry,stop,target1,target2,side);
+        }
         if("BUY".equals(side))
             return new Result("BUY","اتفاق إطارين قصيرين صالحين على الأقل، مع سعر حي حديث ومستويات ATR إرشادية."+calibration+context,
-                diagnostic+"\\n"+council.report,score,entry,entry-risk,entry+risk,entry+2*risk);
+                diagnostic+"\n"+council.report,score,entry,stop,target1,target2);
         return new Result("SELL","اتفاق إطارين قصيرين صالحين على الأقل، مع سعر حي حديث ومستويات ATR إرشادية."+calibration+context,
-            diagnostic+"\\n"+council.report,score,entry,entry+risk,entry-risk,entry-2*risk);
+            diagnostic+"\n"+council.report,score,entry,stop,target1,target2);
     }
 
     private static Result waitFor(String reason,String diagnostics) {

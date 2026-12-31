@@ -41,6 +41,29 @@ public class AutomaticTradeCalculatorTest {
         assertFalse(r.available);
     }
 
+    @Test public void spreadIsIncludedInPositionSizingAndTotalRisk() {
+        AutomaticTradeCalculator.Input in = new AutomaticTradeCalculator.Input(
+            true, 10000, 1, 2000, 1990,
+            2010, 2020, 2030, 2040, 2050, 2060,
+            0.1, 1, spec());
+        AutomaticTradeCalculator.Result r = AutomaticTradeCalculator.calculate(in);
+        assertTrue(r.reason, r.available);
+        assertEquals(0.09, r.lots, 1e-9);
+        assertEquals(r.stopLossCash + r.spreadCost, r.totalRiskCash, 1e-8);
+        assertTrue(r.totalRiskCash <= r.riskCash + 1e-8);
+    }
+
+    @Test public void zeroSpreadKeepsTotalRiskEqualToStopLossRisk() {
+        AutomaticTradeCalculator.Input in = new AutomaticTradeCalculator.Input(
+            true, 10000, 1, 2000, 1990,
+            2010, 2020, 2030, 2040, 2050, 2060,
+            0, 1, spec());
+        AutomaticTradeCalculator.Result r = AutomaticTradeCalculator.calculate(in);
+        assertTrue(r.reason, r.available);
+        assertEquals(r.stopLossCash, r.totalRiskCash, 1e-8);
+        assertEquals(100, r.totalRiskCash, 1e-8);
+    }
+
     @Test public void refusesUnknownBrokerContract() {
         AutomaticTradeCalculator.Input in = new AutomaticTradeCalculator.Input(
             true, 1000, 1, 2000, 1990,

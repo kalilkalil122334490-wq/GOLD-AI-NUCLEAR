@@ -27,9 +27,9 @@ final class AnalystCouncil {
             report=buildReport();
         }
         String summary(){
-            return "اجتماع مجلس 100 محلل متخصص: شراء "+buy+"/100 • بيع "+sell+
+            return "مجلس 100 إعداد تصويتي خوارزمي: شراء "+buy+"/100 • بيع "+sell+
                 "/100 • محايد "+neutral+"/100. المجالات المؤيدة: شراء "+agreeBuy+"/10، بيع "+
-                agreeSell+"/10. يشترط توافق الأطر السبعة من M1 إلى D1.";
+                agreeSell+"/10. الأطر السبعة قرائن سياقية؛ لا يُشترط اتفاقها جميعاً لإشارة المحرك القصير.";
         }
         private String buildReport(){
             String[] labels={"M1","M5","M15","M30","H1","H4","D1"};
