@@ -19,7 +19,8 @@ public class GoldLiquidityRadarTest {
 
     @Test public void radarUsesFreshCompletedM1BarsAndExcludesFormingTail() {
         long now=System.currentTimeMillis();
-        long latestCompleted=now/1000L-60L;
+        long currentMinute=(now/60000L)*60L;
+        long latestCompleted=currentMinute-60L;
         java.util.List<XausSpotFeed.Candle> bars=new java.util.ArrayList<>();
         for(int i=0;i<20;i++) {
             long ts=latestCompleted-(20-i)*60L;
@@ -42,7 +43,7 @@ public class GoldLiquidityRadarTest {
         assertTrue(GoldLiquidityRadar.report(now,stale).contains("قديمة أو توقيتها غير صالح"));
 
         java.util.List<XausSpotFeed.Candle> gap=new java.util.ArrayList<>();
-        long recent=now/1000L-60L;
+        long recent=(now/60000L)*60L-60L;
         for(int i=0;i<22;i++) {
             long ts=recent-(21-i)*60L;
             if(i==10) ts+=60L;
