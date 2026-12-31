@@ -12,7 +12,7 @@ This is an actively developed Android client. A successful CI build does not pro
 - BUY/SELL levels, 15-minute expiry countdown, Turkey local timestamps, Android notification channel and runtime notification permission request.
 - Persistent signal history and outcome journal; signal state is protected from casual reversal and tracks invalidation/expiry.
 - Free RSS headline collection from Kitco, Federal Reserve, and BLS. News bias is a cautious keyword-based filter, not a full economic calendar or deep article analysis.
-- Gold session radar estimates Tokyo, London and New York session openings using their daylight-saving-aware time zones, displays Istanbul-local times and a live countdown, and shows a rolling multi-day weekday schedule. Session windows are estimates only; the current quote feed does not expose verified exchange-wide volume or order-book depth, so actual liquidity entry/strength is not claimed.
+- Gold session radar estimates Tokyo, London and New York session openings using their daylight-saving-aware time zones, displays Istanbul-local times and a live countdown, and shows a rolling multi-day weekday schedule. Session windows are estimates only. The radar also compares the latest completed M1 candle range with the prior 20-candle average to flag unusual price expansion; this is a price-activity proxy, not traded volume or proof of actual liquidity entry. The current quote feed does not expose verified exchange-wide volume or order-book depth.
 
 ## Not yet verified / incomplete
 - Direct XM market-data integration: not present. Biquote remains an indicative third-party feed and may differ from the user's broker quote.
@@ -30,7 +30,7 @@ Do not call the app finished or provide an APK as a verified release until the l
 
 ## Latest build verification
 - Android Debug APK workflow run #371 for commit `81df7e33e3279b8b1618e0d427ad7f72ae5e5b0d` passed build, Android unit tests, APK package checks and emulator smoke test. This does not establish direct XM quote accuracy, broker execution, or physical-device compatibility.
-- Pending-order unresolved-outcome accounting and the gold liquidity session radar are new changes on the isolated follow-up branch. No CI run for these changes has been returned yet; do not mark them successful until build, unit tests and emulator smoke test pass.
+- Pending-order unresolved-outcome accounting and the gold liquidity session radar (including the M1 range-expansion proxy) are new changes on the isolated follow-up branch. No CI run for these changes has been returned yet; do not mark them successful until build, unit tests and emulator smoke test pass.
 
 ## Approved feature backlog (not to be represented as completed)
 - Deeper liquidity/sweep and false-breakout analysis, imbalance/FVG and supply/demand zones based on available OHLC only (not order-book claims).
