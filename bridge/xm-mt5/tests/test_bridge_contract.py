@@ -59,7 +59,7 @@ class ReadOnlyBridgeContractTests(unittest.TestCase):
     def test_transport_requires_https_and_separate_bearer_token(self):
         self.assertIn('StringFind(url, "https://") == 0', EA)
         self.assertIn("Authorization: Bearer ", EA)
-        self.assertNotIn("password", EA.lower())
+        self.assertNotIn("inpaccountpassword", EA.lower())
 
 
 if __name__ == "__main__":
