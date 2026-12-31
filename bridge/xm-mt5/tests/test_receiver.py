@@ -3,11 +3,19 @@
 import sys
 import tempfile
 import unittest
+import json
+import os
+import threading
+import time
+from http.server import ThreadingHTTPServer
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "relay"))
-from receiver import Store, ValidationError, parse_candle_query, validate_message
+from receiver import Handler, Store, ValidationError, parse_candle_query, validate_message
 
 
 NOW = 1_800_000_000
@@ -121,6 +129,64 @@ class ReceiverValidationTests(unittest.TestCase):
             with self.subTest(query=query):
                 with self.assertRaises(ValidationError):
                     parse_candle_query(query)
+
+
+class ReceiverHttpReadApiTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = Store(str(Path(self.tmp.name) / "http-relay.sqlite3"))
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.store = self.store
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.env = patch.dict(os.environ, {
+            "XM_RELAY_READ_TOKEN": "test-read-token",
+            "XM_SYMBOL": "XAUUSD",
+        })
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        self.store.db.close()
+        self.tmp.cleanup()
+
+    def get(self, path, token="test-read-token"):
+        headers = {"X-Forwarded-Proto": "https"}
+        if token is not None:
+            headers["Authorization"] = "Bearer " + token
+        request = Request(self.base + path, headers=headers)
+        try:
+            with urlopen(request, timeout=3) as response:
+                return response.status, json.loads(response.read())
+        except HTTPError as exc:
+            return exc.code, json.loads(exc.read())
+
+    def test_http_read_api_rejects_malformed_query_with_400(self):
+        status, body = self.get("/v1/candles?timeframe")
+        self.assertEqual(status, 400)
+        self.assertEqual(body["error"], "query_parameters_invalid")
+
+    def test_http_read_api_requires_separate_read_token(self):
+        status, body = self.get("/v1/candles?timeframe=M1", token="wrong")
+        self.assertEqual(status, 401)
+        self.assertEqual(body["error"], "unauthorized")
+
+    def test_http_read_api_returns_chronological_candles(self):
+        now = int(time.time())
+        batch = envelope("candle_batch", timeframe="M1",
+                         bars=[bar(now - 220 + i) for i in range(220)])
+        self.store.save(validate_message(batch, "XAUUSD", now), now)
+        status, body = self.get("/v1/candles?timeframe=M1&limit=5")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["source"], "XM_MT5")
+        self.assertEqual(len(body["candles"]), 5)
+        stamps = [item["time"] for item in body["candles"]]
+        self.assertEqual(stamps, sorted(stamps))
+        self.assertTrue(all(item["completed"] for item in body["candles"]))
 
 
 if __name__ == "__main__":
