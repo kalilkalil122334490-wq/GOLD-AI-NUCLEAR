@@ -142,6 +142,7 @@ class ReceiverHttpReadApiTests(unittest.TestCase):
         self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
         self.env = patch.dict(os.environ, {
             "XM_RELAY_READ_TOKEN": "test-read-token",
+            "XM_RELAY_TOKEN": "test-publish-token",
             "XM_SYMBOL": "XAUUSD",
         })
         self.env.start()
@@ -203,6 +204,41 @@ class ReceiverHttpReadApiTests(unittest.TestCase):
         status, body = self.get("/v1/quote")
         self.assertEqual(status, 503)
         self.assertEqual(body["error"], "quote_stale")
+
+
+    def post(self, path, payload, token="test-publish-token", proto="https"):
+        headers = {"Content-Type": "application/json"}
+        if proto is not None:
+            headers["X-Forwarded-Proto"] = proto
+        if token is not None:
+            headers["Authorization"] = "Bearer " + token
+        request = Request(self.base + path, data=json.dumps(payload).encode(),
+                          headers=headers, method="POST")
+        try:
+            with urlopen(request, timeout=3) as response:
+                return response.status, json.loads(response.read())
+        except HTTPError as exc:
+            return exc.code, json.loads(exc.read())
+
+    def test_http_publisher_accepts_write_token_and_persists_quote(self):
+        payload = envelope("quote", bid=2300.0, ask=2300.5,
+                           time_msc=int(time.time() * 1000))
+        status, body = self.post("/v1/quote", payload)
+        self.assertEqual(status, 202)
+        self.assertTrue(body["accepted"])
+        self.assertEqual(self.store.latest_quote("XAUUSD")["source"], "XM_MT5")
+
+    def test_read_token_cannot_publish_quotes(self):
+        payload = envelope("quote", bid=2300.0, ask=2300.5,
+                           time_msc=int(time.time() * 1000))
+        status, body = self.post("/v1/quote", payload, token="test-read-token")
+        self.assertEqual(status, 401)
+        self.assertEqual(body["error"], "unauthorized")
+
+    def test_publish_token_cannot_read_quote_api(self):
+        status, body = self.get("/v1/quote", token="test-publish-token")
+        self.assertEqual(status, 401)
+        self.assertEqual(body["error"], "unauthorized")
 
     def test_http_read_api_returns_chronological_candles(self):
         now = int(time.time())
