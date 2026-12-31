@@ -11,7 +11,7 @@ public class JapaneseCandleExpertTest {
         List<XausSpotFeed.Candle> bars=Arrays.asList(
             new XausSpotFeed.Candle(now-180,100,102,98,99,10,true),
             new XausSpotFeed.Candle(now-120,99,100,96,99.5,10,true),
-            new XausSpotFeed.Candle(now-60,99,100,94,99.5,10,true));
+            new XausSpotFeed.Candle(now-60,99,99.8,94,99.5,10,true));
         String report=JapaneseCandleExpert.analyze(bars,"M1",now);
         assertTrue(report.contains("مطرقة محتملة"));
         assertTrue(report.contains("OHLC"));
