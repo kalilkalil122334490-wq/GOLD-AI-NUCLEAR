@@ -7,7 +7,7 @@ on:
       - "android/**"
       - ".github/workflows/android-build.yml"
   pull_request:
-    branches: [main]
+    branches: [main, ci/android-validation-pr6]
     paths:
       - "android/**"
       - ".github/workflows/android-build.yml"
