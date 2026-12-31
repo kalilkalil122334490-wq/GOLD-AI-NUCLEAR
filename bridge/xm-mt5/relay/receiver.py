@@ -12,6 +12,7 @@ import os
 import re
 import sqlite3
 import time
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ SCHEMA = "gold-xm-bridge.v1"
 TIMEFRAMES = {"M1", "M5", "M15", "M30", "H1", "H4", "D1"}
 MAX_BODY = 2_000_000
 MAX_FUTURE_SECONDS = 60
+MAX_QUOTE_AGE_SECONDS = 30
 
 
 class ValidationError(ValueError):
@@ -76,6 +78,8 @@ def validate_message(message: Any, expected_symbol: str, now_s: int | None = Non
             raise ValidationError("quote_time_invalid")
         if stamp > (now_s + MAX_FUTURE_SECONDS) * 1000:
             raise ValidationError("quote_time_in_future")
+        if stamp < (now_s - MAX_QUOTE_AGE_SECONDS) * 1000:
+            raise ValidationError("quote_stale")
         return {"type": kind, "symbol": expected_symbol, "bid": bid, "ask": ask,
                 "time_msc": stamp, "source": "XM_MT5"}
 
@@ -111,6 +115,7 @@ def validate_message(message: Any, expected_symbol: str, now_s: int | None = Non
 class Store:
     def __init__(self, path: str):
         self.db = sqlite3.connect(path, check_same_thread=False)
+        self.lock = threading.RLock()
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("""CREATE TABLE IF NOT EXISTS quotes (
             symbol TEXT PRIMARY KEY, bid REAL NOT NULL, ask REAL NOT NULL,
@@ -124,7 +129,7 @@ class Store:
 
     def save(self, message: dict, received_at: int | None = None) -> None:
         received_at = int(time.time()) if received_at is None else int(received_at)
-        with self.db:
+        with self.lock, self.db:
             if message["type"] == "quote":
                 row = self.db.execute("SELECT time_msc FROM quotes WHERE symbol=?",
                                       (message["symbol"],)).fetchone()
