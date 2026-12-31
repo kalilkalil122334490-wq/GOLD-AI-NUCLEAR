@@ -65,3 +65,8 @@ Source: `GoldXmReadOnlyBridge.mq5` in this directory.
 Before running: compile in MetaEditor, add the relay HTTPS origin to MT5 Tools -> Options -> Expert Advisors -> Allow WebRequest, and configure the quote URL, candle URL, and relay token. Do not invent endpoint paths: the relay implementation must publish and document those paths first.
 
 **Validation status:** source committed as a prototype only. It has not yet been compiled by MetaEditor, exercised against a live XM terminal, or tested against a deployed relay. It is not ready to connect to the production Android app.
+
+## Historical OHLC bootstrap
+The EA now defaults to publishing a 400-bar completed-candle batch for each timeframe (configurable from 220 to 1000). It sends a `candle_batch` JSON message once per timeframe, then sends newly completed bars as individual `candle` messages. A timeframe is not marked initialized unless the requested history count is available and the relay accepts the batch. The relay must support both message types and preserve the supplied chronological bar order.
+
+**Compatibility note:** this extends the initial contract. The relay endpoint must validate and accept `type=candle_batch` before this EA can be used. No deployed relay currently exists.
