@@ -28,9 +28,19 @@ class ReadOnlyBridgeContractTests(unittest.TestCase):
                    "PERIOD_H1", "PERIOD_H4", "PERIOD_D1"):
             self.assertIn(tf, EA)
 
-    def test_only_completed_candles_are_published(self):
-        self.assertRegex(EA, r"CopyRates\([^;]+,\s*1,\s*1,\s*bars\)")
+    def test_history_batch_and_incremental_completed_bars(self):
+        self.assertIn("InpHistoryBars  = 400", EA)
+        self.assertIn("InpHistoryBars < 220", EA)
+        self.assertIn("InpHistoryBars > 1000", EA)
+        self.assertRegex(EA, r"CopyRates\([^;]+,\s*1,\s*InpHistoryBars,\s*bars\)")
+        self.assertIn('candle_batch', EA)
+        self.assertIn('candle_batch', EA)
         self.assertIn(r'\"completed\":true', EA)
+        self.assertIn("g_history_sent[index] = true", EA)
+
+    def test_failed_or_short_history_is_not_marked_ready(self):
+        self.assertIn("if(copied != InpHistoryBars)", EA)
+        self.assertIn("g_history_sent[index] = true", EA)
 
     def test_transport_requires_https_and_separate_bearer_token(self):
         self.assertIn('StringFind(url, "https://") == 0', EA)
