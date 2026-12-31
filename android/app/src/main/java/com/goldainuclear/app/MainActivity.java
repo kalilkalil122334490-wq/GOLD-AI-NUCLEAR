@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private final Runnable newsRefreshTask = new Runnable() { @Override public void run() { GoldNewsFeed.fetch(snapshot -> { latestNews=snapshot; if(newsView!=null) newsView.setText(snapshot.text); }); uiHandler.postDelayed(this, 15L*60L*1000L); } };
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private final Runnable liquidityRadarTask = new Runnable() { @Override public void run() {
-        if(liquidityRadarView!=null) liquidityRadarView.setText(GoldLiquidityRadar.report(System.currentTimeMillis()));
+        if(liquidityRadarView!=null) liquidityRadarView.setText(GoldLiquidityRadar.report(System.currentTimeMillis(),feed==null?null:feed.getCandles("M1")));
         uiHandler.postDelayed(this,1000L);
     }};
     private static final String NOTIFICATION_CHANNEL = "gold_signals";
