@@ -372,7 +372,8 @@ public class MainActivity extends Activity {
         SampledSignalEngine.Result r=SampledSignalEngine.consensus(
             m1,m5,m15,m30,h1,h4,d1,latestBid,latestAsk,latestSpread,latestPrice,latestQuoteTime,
             completedOutcomes[0],completedOutcomes[1]);
-        updateSmartCalculator(r);\n        if(analystView!=null) analystView.setText(JapaneseCandleExpert.analyze(m15,"M15"));
+        updateSmartCalculator(r);
+        if(analystView!=null) analystView.setText(JapaneseCandleExpert.analyze(m15,"M15"));
         if(!hasLiveQuote){
             // A feed outage is not a new WAIT signal. Preserve an unexpired recommendation
             // visibly and keep its wall-clock expiry countdown running without fresh quotes.
@@ -816,7 +817,8 @@ public class MainActivity extends Activity {
         signalsScreen.addView(signalView);
         signalDetails=text("نجمع عينات السعر. لا نعرض توصية قبل اكتمال بيانات كافية.",13,false);signalsScreen.addView(signalDetails);
         section(signalsScreen,"شروط التوصية","يشترط توفر 35 شمعة OHLC مكتملة ومتتالية بلا فجوات في إطارين صالحين على الأقل من M1 وM5 وM15، واتفاقهما اتجاهياً. يراجع المجلس الأطر السبعة والمجالات المتخصصة كأدلة سياقية. لا تتحول الفرصة الفنية إلى BUY/SELL إلا بعد توفر 50 نتيجة تاريخية محسومة للاستراتيجية نفسها واجتياز الحد السفلي Wilson عند 95% نسبة 80%. قبل ذلك تبقى WAIT مع تسجيل المرشحات للتقييم. قوة التوافق الفني ليست احتمال ربح. السعر الحي شرط أساسي.");
-        analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);\n        signalsScreen.addView(analystView);
+        analystView=text("حالة التحليل: محرك فني متعدد الأطر قيد جمع البيانات. لا توجد 20 خدمة محلل مستقلة متصلة حالياً.",13,false);
+        signalsScreen.addView(analystView);
         section(signalsScreen,"خبير الشموع اليابانية • تحليل البورصة","تحليل تعليمي وفني للشموع المكتملة في سوق الذهب XAUUSD، وليس للخيارات الثنائية. يعرض OHLC والجسم والظلال والنسب والنماذج والسياق عبر الأطر السبعة. لا يصدر صفقة مستقلة ولا ينفذ أوامر.");
         candleExpertView=text("بانتظار بيانات OHLC المكتملة لتحليل الشموع عبر الأطر الزمنية…",13,false);
         candleExpertView.setTextIsSelectable(true);
