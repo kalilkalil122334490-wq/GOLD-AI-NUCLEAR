@@ -11,7 +11,7 @@ This is an actively developed Android client. A successful CI build does not pro
 - The 100-rule specialist council reviews all seven timeframes (M1 through D1), with up to 400 completed candles per timeframe, as additional context. It does not independently gate direct BUY/SELL: the signal engine requires at least two agreeing valid short frames (M1/M5/M15), a fresh valid Bid/Ask quote, and the historical probability gate. These are deterministic rule-based reviewers, not 100 independent AI models or human analysts.
 - BUY/SELL levels, 15-minute expiry countdown, Turkey local timestamps, Android notification channel and runtime notification permission request.
 - Persistent signal history and outcome journal; signal state is protected from casual reversal and tracks invalidation/expiry.
-- Free RSS headline collection from Kitco, Federal Reserve, and BLS. News bias is a cautious keyword-based filter, not a full economic calendar or deep article analysis.
+- Free RSS headline collection from Kitco, Federal Reserve, and BLS. News bias is a cautious keyword-based filter, not a full economic calendar or deep article analysis.\n- Gold session radar estimates Tokyo, London and New York session openings using their daylight-saving-aware time zones, displays Istanbul-local times and a live countdown, and shows a rolling multi-day weekday schedule. Session windows are estimates only; the current quote feed does not expose verified exchange-wide volume or order-book depth, so actual liquidity entry/strength is not claimed.
 
 ## Not yet verified / incomplete
 - Direct XM market-data integration: not present. Biquote remains an indicative third-party feed and may differ from the user's broker quote.
@@ -32,7 +32,7 @@ Do not call the app finished or provide an APK as a verified release until the l
 - Android Debug APK workflow run #370 for commit `505f0c46ea316e8f65740a70a23f5976feb8defb` passed build, Android unit tests, APK package checks, emulator smoke test and diagnostics upload. This does not establish live XM quote accuracy, broker execution, or physical-device compatibility.
 
 ## Approved feature backlog (not to be represented as completed)
-- Liquidity/sweep and false-breakout analysis, imbalance/FVG and supply/demand zones based on available OHLC only (not order-book claims).
+- Deeper liquidity/sweep and false-breakout analysis, imbalance/FVG and supply/demand zones based on available OHLC only (not order-book claims).
 - Calibrated probability/scenario engine, multi-timeframe invalidation and confidence tracking.
 - Economic calendar with Europe/Istanbul event times and impact filtering.
 - Trade outcome memory, deduplication, TP1-TP3, break-even and trailing-stop guidance.
