@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
                 int liveWins=prefs.getInt(prefix+"liveWins",0),liveLosses=prefs.getInt(prefix+"liveLosses",0);
                 PendingOrderShadowSimulator.Stats stats=new PendingOrderShadowSimulator.Stats(type,"M15",1,
                     historical.wins+liveWins,historical.losses+liveLosses,
-                    historical.ambiguous,historical.noTrigger);
+                    historical.ambiguous,historical.noTrigger,historical.insufficient);
                 TradeWinProbabilityGate.Result probability=stats.probability();
                 long issued=prefs.getLong(prefix+"issued",0L);
                 long lastClosedBar=candles!=null && candles.size()>1
