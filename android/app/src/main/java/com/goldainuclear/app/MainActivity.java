@@ -893,7 +893,8 @@ public class MainActivity extends Activity {
         uiHandler.post(newsRefreshTask);
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},2107);
-        uiHandler.post(liquidityRadarTask);\n        feed.start(selectedTimeframe,(snapshot,error)->{
+        uiHandler.post(liquidityRadarTask);
+        feed.start(selectedTimeframe,(snapshot,error)->{
             if(snapshot==null || !snapshot.quoteFresh){
                 hasLiveQuote=false;latestBid=Double.NaN;latestAsk=Double.NaN;latestSpread=Double.NaN;
                 String why=snapshot!=null && snapshot.quoteError!=null?snapshot.quoteError:error;
