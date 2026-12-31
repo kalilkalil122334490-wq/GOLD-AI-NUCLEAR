@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /**
  * Rule-based Japanese candlestick analyst for completed XAUUSD OHLC bars.
- * Patterns are descriptive evidence only; they never issue BUY/SELL orders.
+ * Patterns are descriptive evidence only; they never issue BUY/SELL orders. Expanded set is unit-tested.
  */
 final class JapaneseCandleExpert {
     private JapaneseCandleExpert() {}
