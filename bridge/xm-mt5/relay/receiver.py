@@ -183,6 +183,27 @@ class Store:
                      b["close"], b["tick_volume"], message["source"]))
 
 
+def parse_candle_query(query: str) -> tuple[str, int]:
+    """Validate the read-only candle query without leaking parser exceptions as HTTP 500s."""
+    try:
+        params = parse_qs(query, strict_parsing=True)
+    except ValueError as exc:
+        raise ValidationError("query_parameters_invalid") from exc
+    if set(params) not in ({"timeframe"}, {"timeframe", "limit"}):
+        raise ValidationError("query_parameters_invalid")
+    tf_values = params.get("timeframe", [])
+    limit_values = params.get("limit", ["400"])
+    if len(tf_values) != 1 or len(limit_values) != 1 or tf_values[0] not in TIMEFRAMES:
+        raise ValidationError("timeframe_or_limit_invalid")
+    try:
+        limit = int(limit_values[0])
+    except ValueError as exc:
+        raise ValidationError("limit_invalid") from exc
+    if not 1 <= limit <= 1000:
+        raise ValidationError("limit_out_of_range")
+    return tf_values[0], limit
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "GoldXMReadOnlyRelay/0.1"
 
@@ -219,22 +240,14 @@ class Handler(BaseHTTPRequestHandler):
                                          "source": quote["source"]})
             return self._reply(200, {"quote": quote, "age_ms": age})
         if parsed.path == "/v1/candles":
-            params = parse_qs(parsed.query, strict_parsing=True)
-            tf_values, limit_values = params.get("timeframe", []), params.get("limit", ["400"])
-            if set(params) not in ({"timeframe"}, {"timeframe", "limit"}):
-                return self._reply(400, {"error": "query_parameters_invalid"})
-            if len(tf_values) != 1 or len(limit_values) != 1 or tf_values[0] not in TIMEFRAMES:
-                return self._reply(400, {"error": "timeframe_or_limit_invalid"})
             try:
-                limit = int(limit_values[0])
-            except ValueError:
-                return self._reply(400, {"error": "limit_invalid"})
-            if not 1 <= limit <= 1000:
-                return self._reply(400, {"error": "limit_out_of_range"})
-            candles = store.candles(symbol, tf_values[0], limit)
+                timeframe, limit = parse_candle_query(parsed.query)
+            except ValidationError as exc:
+                return self._reply(400, {"error": str(exc)})
+            candles = store.candles(symbol, timeframe, limit)
             if not candles:
                 return self._reply(404, {"error": "candles_unavailable"})
-            return self._reply(200, {"symbol": symbol, "timeframe": tf_values[0],
+            return self._reply(200, {"symbol": symbol, "timeframe": timeframe,
                                      "source": "XM_MT5", "candles": candles})
         return self._reply(404, {"error": "not_found"})
 
