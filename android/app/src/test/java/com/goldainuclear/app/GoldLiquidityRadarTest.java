@@ -51,12 +51,12 @@ public class GoldLiquidityRadarTest {
         }
         assertTrue(GoldLiquidityRadar.report(now,gap).contains("فجوة في شموع M1"));
 
-        // Also reject a gap at the first interval of the 20-bar baseline.
+        // A gap in the earliest interval covered by the 20-bar baseline is rejected.
         java.util.List<XausSpotFeed.Candle> baselineGap=new java.util.ArrayList<>();
         long baselineStart=recent-60L;
         for(int i=0;i<22;i++) {
             long ts=baselineStart-(21-i)*60L;
-            if(i>=1) ts+=60L;
+            if(i==1) ts+=60L;
             baselineGap.add(new XausSpotFeed.Candle(ts,2000,2001,1999,2000,0,true));
         }
         assertTrue(GoldLiquidityRadar.report(now,baselineGap).contains("فجوة في شموع M1"));
