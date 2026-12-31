@@ -65,6 +65,23 @@ class ReceiverValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "bar_high_invalid"):
             validate_message(envelope("candle", timeframe="M5", **b), "XAUUSD", NOW)
 
+
+    def test_read_api_store_returns_latest_quote_and_ascending_candles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(str(Path(tmp) / "relay.sqlite3"))
+            quote = validate_message(envelope("quote", bid=2300.0, ask=2300.5,
+                                               time_msc=NOW * 1000), "XAUUSD", NOW)
+            store.save(quote, NOW)
+            self.assertEqual(store.latest_quote("XAUUSD")["bid"], 2300.0)
+            batch = envelope("candle_batch", timeframe="M1",
+                             bars=[bar(NOW - 220 + i) for i in range(220)])
+            store.save(validate_message(batch, "XAUUSD", NOW), NOW)
+            candles = store.candles("XAUUSD", "M1", 10)
+            self.assertEqual(len(candles), 10)
+            self.assertEqual([c["time"] for c in candles],
+                             sorted(c["time"] for c in candles))
+            self.assertTrue(all(c["completed"] for c in candles))
+
     def test_store_rejects_old_quote_and_out_of_order_candle(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = Store(str(Path(tmp) / "relay.sqlite3"))
