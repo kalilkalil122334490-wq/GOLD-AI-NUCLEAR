@@ -89,3 +89,16 @@ Required relay-side controls before any production connection:
 7. Return explicit machine-readable errors; do not silently accept partial history.
 
 The schema is a contract, not a deployed API. The relay implementation, durable storage, endpoint URLs, secrets, TLS domain, and operational monitoring still need to be provisioned and tested. No credentials should be committed to this repository.
+
+## Local receiver prototype (not production deployment)
+A standard-library Python receiver now lives at `relay/receiver.py`. It stores the latest quote and candle history in SQLite and exposes these POST routes:
+- `/v1/quote` — one quote message.
+- `/v1/candles/batch` — initial 220–1000 completed bars.
+- `/v1/candles` — one incremental completed bar.
+- `/healthz` — process health only; it does not prove XM connectivity.
+
+Run it only on loopback with `XM_RELAY_TOKEN` set to a long random secret, optionally set `XM_SYMBOL=XAUUSD`, `XM_RELAY_DB`, `XM_RELAY_BIND=127.0.0.1`, and `XM_RELAY_PORT=8765`. The process refuses non-loopback binds. A trusted reverse proxy must terminate TLS, overwrite `X-Forwarded-Proto: https`, apply request-rate limits, and forward only to loopback. Never expose this development server directly to the public internet.
+
+The receiver rejects invalid symbols, crossed quotes, non-finite prices, invalid OHLC geometry, incomplete bars, future timestamps, unsorted batches, and stale/out-of-order incremental updates. It does not yet provide an authenticated Android read API, token rotation endpoint, deployment manifests, monitoring, or production hardening. Do not point the Android app or the MT5 EA at it until those pieces and end-to-end acceptance tests are complete.
+
+Behavioral tests are in `tests/test_receiver.py`; static EA/schema checks remain in `tests/test_bridge_contract.py`.
