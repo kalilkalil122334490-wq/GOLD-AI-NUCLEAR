@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import math
 import os
 import re
 import sqlite3
@@ -26,7 +27,7 @@ class ValidationError(ValueError):
 
 
 def _positive_number(value: Any, field: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
         raise ValidationError(f"{field}_must_be_positive_number")
     return float(value)
 
@@ -82,7 +83,7 @@ def validate_message(message: Any, expected_symbol: str, now_s: int | None = Non
         if set(message) != {"schema", "type", "symbol", "timeframe", "source", "bars"}:
             raise ValidationError("batch_fields_invalid")
         tf, bars = message["timeframe"], message["bars"]
-        if tf not in TIMEFRAMES:
+        if not isinstance(tf, str) or tf not in TIMEFRAMES:
             raise ValidationError("timeframe_invalid")
         if not isinstance(bars, list) or not 220 <= len(bars) <= 1000:
             raise ValidationError("batch_size_invalid")
@@ -125,10 +126,14 @@ class Store:
         received_at = int(time.time()) if received_at is None else int(received_at)
         with self.db:
             if message["type"] == "quote":
+                row = self.db.execute("SELECT time_msc FROM quotes WHERE symbol=?",
+                                      (message["symbol"],)).fetchone()
+                if row and message["time_msc"] <= row[0]:
+                    raise ValidationError("quote_not_newer_than_latest")
                 self.db.execute("""INSERT INTO quotes VALUES(?,?,?,?,?,?)
                     ON CONFLICT(symbol) DO UPDATE SET bid=excluded.bid, ask=excluded.ask,
                     time_msc=excluded.time_msc, received_at=excluded.received_at,
-                    source=excluded.source WHERE excluded.time_msc > quotes.time_msc""",
+                    source=excluded.source""",
                     (message["symbol"], message["bid"], message["ask"],
                      message["time_msc"], received_at, message["source"]))
                 return
@@ -137,8 +142,14 @@ class Store:
             if message["type"] == "candle_batch":
                 self.db.execute("DELETE FROM candles WHERE symbol=? AND timeframe=?",
                                 (message["symbol"], tf))
+            else:
+                row = self.db.execute(
+                    "SELECT MAX(time) FROM candles WHERE symbol=? AND timeframe=?",
+                    (message["symbol"], tf)).fetchone()
+                if row and row[0] is not None and bars[0]["time"] <= row[0]:
+                    raise ValidationError("candle_not_newer_than_latest")
             for b in bars:
-                self.db.execute("""INSERT OR IGNORE INTO candles
+                self.db.execute("""INSERT INTO candles
                     VALUES(?,?,?,?,?,?,?,?,?)""",
                     (message["symbol"], tf, b["time"], b["open"], b["high"], b["low"],
                      b["close"], b["tick_volume"], message["source"]))
