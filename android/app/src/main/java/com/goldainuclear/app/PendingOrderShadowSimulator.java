@@ -19,12 +19,17 @@ final class PendingOrderShadowSimulator {
     static final class Stats {
         final PendingOrderPlan.Type type;
         final String timeframe;
-        final int expiryBars, wins, losses, ambiguous, noTrigger;
+        final int expiryBars, wins, losses, ambiguous, noTrigger, insufficient;
         final String strategyId;
         Stats(PendingOrderPlan.Type type, String timeframe, int expiryBars,
               int wins, int losses, int ambiguous, int noTrigger) {
+            this(type,timeframe,expiryBars,wins,losses,ambiguous,noTrigger,0);
+        }
+        Stats(PendingOrderPlan.Type type, String timeframe, int expiryBars,
+              int wins, int losses, int ambiguous, int noTrigger, int insufficient) {
             this.type=type; this.timeframe=timeframe; this.expiryBars=expiryBars;
-            this.wins=wins; this.losses=losses; this.ambiguous=ambiguous; this.noTrigger=noTrigger;
+            this.wins=wins; this.losses=losses; this.ambiguous=ambiguous;
+            this.noTrigger=noTrigger; this.insufficient=insufficient;
             this.strategyId=strategyKey(type,timeframe,expiryBars);
         }
         int completedSamples(){ return wins+losses; }
@@ -54,7 +59,7 @@ final class PendingOrderShadowSimulator {
 
         List<XausSpotFeed.Candle> bars=new ArrayList<>(candles);
         validateBars(bars);
-        int wins=0,losses=0,ambiguous=0,noTrigger=0;
+        int wins=0,losses=0,ambiguous=0,noTrigger=0,insufficient=0;
         long frameSeconds=timeframeSeconds(timeframe);
         // Anchor candidate selection to absolute candle time so a rolling 1000-bar
         // feed cannot shift the sample grid and recount the same historical setup.
@@ -72,10 +77,11 @@ final class PendingOrderShadowSimulator {
                 case LOSS: losses++; break;
                 case AMBIGUOUS: ambiguous++; break;
                 case NO_TRIGGER: noTrigger++; break;
+                case INSUFFICIENT: insufficient++; break;
                 default: break;
             }
         }
-        return new Stats(type,timeframe,expiryBars,wins,losses,ambiguous,noTrigger);
+        return new Stats(type,timeframe,expiryBars,wins,losses,ambiguous,noTrigger,insufficient);
     }
 
     private static Outcome evaluateCandidate(List<XausSpotFeed.Candle> bars,int baseIndex,
@@ -85,6 +91,7 @@ final class PendingOrderShadowSimulator {
         for(int j=baseIndex+1;j<=last;j++) {
             XausSpotFeed.Candle b=bars.get(j);
             boolean trigger=triggered(type,b,c.trigger);
+            boolean activatedOnThisBar=false;
             if(!activated) {
                 boolean invalidated=PendingOrderPlan.isBuy(type)
                     ? b.low<=c.invalidation : b.high>=c.invalidation;
@@ -94,9 +101,14 @@ final class PendingOrderShadowSimulator {
                 if(invalidated) return Outcome.NO_TRIGGER;
                 if(!trigger) continue;
                 activated=true;
+                activatedOnThisBar=true;
             }
             boolean stopHit=PendingOrderPlan.isBuy(type)?b.low<=c.stop:b.high>=c.stop;
             boolean targetHit=PendingOrderPlan.isBuy(type)?b.high>=c.target:b.low<=c.target;
+            // The candle that activates a pending order cannot also prove a TP/SL
+            // outcome: OHLC does not reveal whether the exit level was crossed
+            // before or after the entry level. Exclude rather than assume a fill.
+            if(activatedOnThisBar&&(stopHit||targetHit)) return Outcome.AMBIGUOUS;
             if(stopHit&&targetHit) return Outcome.AMBIGUOUS;
             if(stopHit) return Outcome.LOSS;
             if(targetHit) return Outcome.WIN;
