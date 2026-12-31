@@ -41,6 +41,7 @@ class ReadOnlyBridgeContractTests(unittest.TestCase):
     def test_failed_or_short_history_is_not_marked_ready(self):
         self.assertIn("if(copied != InpHistoryBars)", EA)
         self.assertIn("g_history_sent[index] = true", EA)
+        self.assertIn("g_history_retry_after[i] = TimeLocal() + 30", EA)
 
     def test_transport_requires_https_and_separate_bearer_token(self):
         self.assertIn('StringFind(url, "https://") == 0', EA)
