@@ -40,7 +40,7 @@ public class PendingPlanOutcomeTrackerTest {
 
     @Test public void sellDirectionUsesMirroredStopAndTargets() {
         double[] targets={99,98,97,96,95,94};
-        PendingPlanOutcomeTracker.Result r=PendingPlanOutcomeTracker.evaluate(false,98.5,101,targets,0,"OPEN");
+        PendingPlanOutcomeTracker.Result r=PendingPlanOutcomeTracker.evaluate(false,97.5,101,targets,0,"OPEN");
         assertEquals(2,r.highestTarget); assertEquals(1,r.winIncrement);
     }
 
