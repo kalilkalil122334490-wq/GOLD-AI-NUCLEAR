@@ -50,8 +50,10 @@ final class PendingMarketStructure {
             for(int k=1;k<=PIVOT_WING;k++) {
                 XausSpotFeed.Candle left=bars.get(i-k),right=bars.get(i+k);
                 if(!valid(left)||!valid(right))return null;
-                if(p.low>left.low||p.low>right.low)pivotLow=false;
-                if(p.high<left.high||p.high<right.high)pivotHigh=false;
+                // Require strict separation from every wing bar. This prevents equal
+                // range-floor/ceiling candles from being misclassified as confirmed pivots.
+                if(!(p.low<left.low&&p.low<right.low))pivotLow=false;
+                if(!(p.high>left.high&&p.high>right.high))pivotHigh=false;
             }
             if(pivotLow&&p.low<referencePrice&&(!foundSupport||p.low>support)) {
                 support=p.low;foundSupport=true;
