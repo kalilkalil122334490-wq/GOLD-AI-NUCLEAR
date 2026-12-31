@@ -51,7 +51,7 @@ final class GoldLiquidityRadar {
                 Calendar start=at(day.getTimeInMillis(),session[1],Integer.parseInt(hm[0]),Integer.parseInt(hm[1]));
                 long ts=start.getTimeInMillis();
                 if(ts>=now && ts<next){next=ts;nextName=session[0];}
-                if(offset<5) schedule.add(session[0]+": "+clock(ts));
+                schedule.add(session[0]+": "+clock(ts));
             }
         }
         boolean active=false;
